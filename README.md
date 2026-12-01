@@ -4,6 +4,12 @@
 
 DSNative é uma ponte independente para apresentar um DualSense Bluetooth ao Windows 11 e aos jogos como um dispositivo USB virtual. A primeira entrega é um protótipo de bancada em linha de comando com um DualSense USB composto. Os objetivos do produto e os critérios para medir paridade estão no [roadmap](ROADMAP.md) e na [arquitetura](ARCHITECTURE.md). Alan Wake 2 é um dos títulos principais no [roteiro de validação](VALIDATION.md).
 
+## Mockup da interface
+
+![Conceito da tela Visão geral do DSNative em tema escuro, com um DualSense conectado via Bluetooth, bateria em 78% e USB virtual ativo](docs/images/dsnative-mockup.png)
+
+Conceito visual da interface planejada para Windows 11. Os indicadores são ilustrativos.
+
 ## Estado
 
 | Funcionalidade | Evidência |
