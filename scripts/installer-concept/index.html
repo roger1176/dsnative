@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DSNative — prévia do instalador</title>
+  <link rel="stylesheet" href="concept.css">
+  <script src="concept.js" defer></script>
+</head>
+<body>
+  <main class="desktop">
+    <div class="preview-label"><span></span> Prévia interativa</div>
+    <section class="window" id="window" aria-labelledby="install-title">
+      <header class="bar">
+        <div class="brand"><img src="../installer/badge.png" width="23" height="23" alt=""> DSNative</div>
+        <button class="window-close" id="close" type="button" aria-label="Fechar prévia">×</button>
+      </header>
+
+      <section class="showcase" aria-label="Conheça o DSNative" aria-roledescription="carrossel">
+        <article class="slide slide-wireless" id="wireless">
+          <div class="slide-copy">
+            <h2>DualSense por Bluetooth</h2>
+            <p>Use o controle sem fio com jogos que reconhecem o DualSense por USB.</p>
+          </div>
+          <img class="pad" src="controller.png" width="516" height="366" alt="Modelo 3D do DualSense branco visto de frente">
+        </article>
+
+        <article class="slide slide-haptics" id="haptics" hidden>
+          <div class="slide-copy">
+            <h2>Háptica nativa</h2>
+            <p>O áudio háptico do jogo chega aos atuadores do DualSense.</p>
+          </div>
+          <div class="feature-card waveform-card" aria-hidden="true">
+            <div class="feature-label"><span class="signal-dot"></span> Háptica nativa</div>
+            <div class="waveform" id="waveform"></div>
+            <div class="waveform-axis"><span>60 s atrás</span><span>Agora</span></div>
+          </div>
+        </article>
+
+        <article class="slide slide-profiles" id="profiles" hidden>
+          <div class="slide-copy">
+            <h2>Perfis de controle</h2>
+            <p>Veja qual controle pisca, aperte X e salve um nome para ele.</p>
+          </div>
+          <div class="feature-card profile-card" aria-hidden="true">
+            <div class="profile-icon">×</div>
+            <h3>Controle da sala</h3>
+            <p>Perfil do seu DualSense</p>
+            <div class="profile-pill"><span></span> Pronto para conectar</div>
+          </div>
+        </article>
+
+        <article class="slide slide-virtual" id="virtual" hidden>
+          <div class="slide-copy">
+            <h2>USB virtual</h2>
+            <p>O Windows recebe HID e USB Audio no mesmo dispositivo.</p>
+          </div>
+          <div class="feature-card device-card" aria-hidden="true">
+            <div class="feature-label"><span class="signal-dot"></span> DualSense USB virtual</div>
+            <div><strong>HID</strong><span>Botões e gatilhos</span></div>
+            <div><strong>USB Audio</strong><span>Háptica nativa</span></div>
+          </div>
+        </article>
+
+        <div class="dots" aria-label="Escolher slide">
+          <button type="button" aria-label="DualSense Bluetooth" aria-controls="wireless" aria-current="true"><span></span></button>
+          <button type="button" aria-label="Háptica nativa" aria-controls="haptics"><span></span></button>
+          <button type="button" aria-label="Perfis de controle" aria-controls="profiles"><span></span></button>
+          <button type="button" aria-label="USB virtual" aria-controls="virtual"><span></span></button>
+          <button type="button" id="pause" aria-label="Pausar carrossel" hidden>Ⅱ</button>
+        </div>
+      </section>
+
+      <section class="installation">
+        <h1 id="install-title">Instalar DSNative</h1>
+        <p id="install-detail">Para Windows 11 x64.</p>
+      </section>
+
+      <footer class="dock">
+        <button class="action" id="action" type="button">Instalar</button>
+        <div class="progress-area">
+          <div class="progress-line">
+            <progress id="progress" aria-label="Progresso simulado da instalação" value="0" max="100"></progress>
+            <output id="percent" aria-hidden="true">0%</output>
+          </div>
+          <p id="status" role="status">Pronto para iniciar</p>
+        </div>
+      </footer>
+    </section>
+    <button class="reopen" id="reopen" type="button" hidden>Abrir prévia do instalador</button>
+  </main>
+</body>
+</html>
