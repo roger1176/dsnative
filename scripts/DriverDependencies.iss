@@ -58,6 +58,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   NeedUsbip, NeedHidHide: Boolean;
+  HidHideLog: String;
 begin
   Result := '';
   NeedUsbip := not HasUsbip();
@@ -88,7 +89,11 @@ begin
       InstallDriver('usbip-win2', UsbipFile, UsbipHash,
         '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 /MERGETASKS=!desktopicon');
     if NeedHidHide then
-      InstallDriver('HidHide', HidHideFile, HidHideHash, '/exenoui /qn /norestart');
+    begin
+      HidHideLog := ExpandConstant('{tmp}\HidHide-install.log');
+      Log('HidHide installation log: ' + HidHideLog);
+      InstallDriver('HidHide', HidHideFile, HidHideHash, '/exenoui /qn /norestart /L*v "' + HidHideLog + '"');
+    end;
     if not (HasUsbip() and HasHidHide()) then
       RaiseException(ExpandConstant('{cm:DriverNotFound}'));
   except

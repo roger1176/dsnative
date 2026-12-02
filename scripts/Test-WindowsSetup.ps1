@@ -15,7 +15,13 @@ $hidhide = Join-Path $programs 'Nefarius Software Solutions/HidHide'
 
 function Invoke-Installer {
     param([string]$Executable, [string[]]$Arguments)
-    $process = Start-Process -FilePath $Executable -ArgumentList $Arguments -Wait -PassThru
+    $label = Split-Path $Executable -Leaf
+    Write-Host "Launching $label"
+    $process = Start-Process -FilePath $Executable -ArgumentList $Arguments -PassThru
+    if (!$process.WaitForExit(90000)) {
+        throw "$label did not exit within 90 seconds."
+    }
+    Write-Host "$label exited with $($process.ExitCode)"
     return $process.ExitCode
 }
 
@@ -40,7 +46,19 @@ $setup = Join-Path $root 'dist/windows/DSNative-Setup-Windows-x64.exe'
 $bridge = Join-Path $target 'DSNativeBridge.exe'
 foreach ($attempt in 1, 2) {
     $log = Join-Path $work "setup-$attempt.log"
-    $code = Invoke-Installer $setup ($silent + @('/RESTARTEXITCODE=3010', ('/DIR="' + $target + '"'), ('/LOG="' + $log + '"')))
+    try {
+        $code = Invoke-Installer $setup ($silent + @('/RESTARTEXITCODE=3010', ('/DIR="' + $target + '"'), ('/LOG="' + $log + '"')))
+    } catch {
+        if (Test-Path $log) {
+            Get-Content $log -Tail 25 | Write-Host
+            $msiLog = Select-String -Path $log -Pattern 'HidHide installation log: (.+)$' | Select-Object -Last 1
+            if ($msiLog) {
+                $msiPath = $msiLog.Matches[0].Groups[1].Value
+                if (Test-Path -LiteralPath $msiPath) { Get-Content -LiteralPath $msiPath -Tail 30 | Write-Host }
+            }
+        }
+        throw
+    }
     $driverLog = Select-String -Path $log -Pattern 'Installing official driver|installer exit code|Driver preparation failed'
     $driverLog | ForEach-Object { Write-Host $_.Line }
     if ($code -notin @(0, 3010) -or !(Test-Path $bridge)) { throw "DSNative setup failed ($code)." }
