@@ -13,13 +13,13 @@ type
     Icon, Process: THandle;
   end;
 
-function ShellExecuteEx(var Info: TShellExecuteInfo): BOOL;
+function ShellExecuteEx(var Info: TShellExecuteInfo): Integer;
   external 'ShellExecuteExW@shell32.dll stdcall setuponly';
 function WaitForSingleObject(Handle: THandle; Milliseconds: DWORD): DWORD;
   external 'WaitForSingleObject@kernel32.dll stdcall setuponly';
-function GetExitCodeProcess(Process: THandle; var ExitCode: DWORD): BOOL;
+function GetExitCodeProcess(Process: THandle; var ExitCode: DWORD): Integer;
   external 'GetExitCodeProcess@kernel32.dll stdcall setuponly';
-function CloseHandle(Handle: THandle): BOOL;
+function CloseHandle(Handle: THandle): Integer;
   external 'CloseHandle@kernel32.dll stdcall setuponly';
 
 const
