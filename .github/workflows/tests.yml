@@ -76,7 +76,7 @@ jobs:
           if (!$setup.WaitForExit(50000) -or $setup.ExitCode -ne 0) { throw 'A interface do instalador não carregou.' }
       - name: Capturar a janela do aplicativo empacotado
         if: github.event_name == 'workflow_dispatch'
-        run: node scripts/Capture-WindowsDesktop.mjs ./dist/windows/DSNative/DSNative.exe ./dist/windows/dsnative-windows.png
+        run: ./scripts/Capture-WindowsDesktop.ps1 ./dist/windows/DSNative/DSNative.exe ./dist/windows/dsnative-windows.png
       - name: Guardar a distribuição testada e a captura
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
