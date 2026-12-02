@@ -76,7 +76,7 @@ begin
   Info.Parameters := Arguments;
   Info.Directory := ExpandConstant('{sys}');
   Info.ShowCommand := SW_SHOWNORMAL;
-  if not ShellExecuteEx(Info) or (Info.Process = 0) then
+  if (ShellExecuteEx(Info) = 0) or (Info.Process = 0) then
     RaiseException(FmtMessage(ExpandConstant('{cm:DriverLaunchFailed}'), [Name]));
   try
     WaitResult := WaitForSingleObject(Info.Process, DriverWaitMs);
@@ -86,7 +86,7 @@ begin
       Log('Driver timeout: ' + Name);
       RaiseException(FmtMessage(ExpandConstant('{cm:DriverTimedOut}'), [Name]));
     end;
-    if (WaitResult <> ProcessSignaled) or not GetExitCodeProcess(Info.Process, Result) then
+    if (WaitResult <> ProcessSignaled) or (GetExitCodeProcess(Info.Process, Result) = 0) then
       RaiseException(FmtMessage(ExpandConstant('{cm:DriverWaitFailed}'), [Name]));
   finally
     CloseHandle(Info.Process);
