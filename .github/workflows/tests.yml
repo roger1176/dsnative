@@ -43,7 +43,7 @@ jobs:
 
   setup:
     name: Instalador · VM Windows
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: windows-2025
     timeout-minutes: 15
     steps:
@@ -55,3 +55,18 @@ jobs:
           python-version: '3.13'
           architecture: x64
       - run: ./scripts/Test-WindowsSetup.ps1
+
+  desktop:
+    name: Janela WebView2 · Windows
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          architecture: x64
+      - run: ./scripts/Build-Windows.ps1 -PythonExecutable (Get-Command python.exe).Source
+      - run: ./dist/windows/DSNative/DSNativeBridge.exe app --check-renderer

@@ -34,13 +34,13 @@ O código portátil pode ser verificado no macOS, Linux ou Windows via `python -
 
 Com Node.js disponível, `node --test tests/test_preview.cjs` verifica navegação e interações simuladas.
 
-O [GitHub Actions](https://github.com/roger1176/dsnative/actions/workflows/tests.yml) roda as suítes Python no Windows e no macOS e os testes da prévia HTML no Linux. Na branch principal, também testa a instalação integrada dos drivers, a reinstalação e a remoção do app em uma VM Windows.
+O [GitHub Actions](https://github.com/roger1176/dsnative/actions/workflows/tests.yml) roda as suítes Python no Windows e no macOS, os testes da prévia HTML no Linux e uma verificação da janela empacotada no WebView2. Na branch principal, também testa a instalação integrada dos drivers em uma VM Windows.
 
 A licença do código do DSNative será definida antes de uma distribuição pública. Os descritores HID e USB Audio trazem seu [aviso de terceiros](THIRD-PARTY-NOTICES.md).
 
 ## Pacote e instalador para Windows 11 x64
 
-Em uma máquina de build Windows x64 com Python 3.13 e Tk, execute `powershell -File scripts\Build-Windows.ps1`. O ZIP em `dist\windows\DSNative-Windows-x64.zip` inclui o Python e a janela. Extraia a pasta completa e abra **DSNative.exe**. Para usar a ponte, o PC precisa ter usbip-win2 e HidHide instalados conforme a seção de bancada. O pacote é uma compilação de teste sem assinatura.
+Em uma máquina de build Windows x64 com Python 3.13, execute `powershell -File scripts\Build-Windows.ps1`. O ZIP em `dist\windows\DSNative-Windows-x64.zip` inclui o Python e a janela. Extraia a pasta completa e abra **DSNative.exe**. A janela usa o Microsoft Edge WebView2 Runtime. Para usar a ponte, o PC precisa ter usbip-win2 e HidHide instalados conforme a seção de bancada. O pacote é uma compilação de teste sem assinatura.
 
 Passe `-InnoCompiler CAMINHO\ISCC.exe` ao script para gerar também `DSNative-Setup-Windows-x64.exe`. O instalador de teste instala o app para o usuário atual e adiciona o atalho ao menu Iniciar. Quando falta algum driver, o setup baixa a versão oficial, confere o SHA-256 e pede a autorização do Windows para instalá-la. Se o Windows pedir para reiniciar, faça isso antes de usar o app. A remoção do app preserva os drivers compartilhados e os perfis locais. [Inno Setup](https://jrsoftware.org/inno-setup)
 
@@ -48,9 +48,11 @@ Na janela do DSNative, clique em **Adicionar controle**. O LED branco abaixo do 
 
 ## Janela de desenvolvimento
 
-No Windows 11 x64, com Python 3.13 com Tk, usbip-win2 e HidHide instalados, execute `py -3.13 -m dsnative app --worker-exe CAMINHO\DSNativeBench.exe`. O executável dedicado precisa ter um runtime Python isolado, acesso ao módulo DSNative e a dependência HID do projeto. O filtro limita o acesso ao executável dedicado.
+No Windows 11 x64, com as dependências do build Windows, usbip-win2 e HidHide instalados, execute `py -3.13 -m dsnative app --worker-exe CAMINHO\DSNativeBench.exe`. O executável dedicado precisa ter um runtime Python isolado, acesso ao módulo DSNative e a dependência HID do projeto. O filtro limita o acesso ao executável dedicado.
 
 Emparelhe um DualSense padrão por Bluetooth e clique em **Conectar**. Com dois ou mais DualSense Bluetooth conectados, aperte **X** no controle que deseja usar. O filtro e o dispositivo USB virtual se referem ao controle escolhido. Quando o USB virtual estiver ativo, abra o jogo e mantenha sua saída de áudio habitual no Windows. O contador mostra pacotes Bluetooth com efeitos hápticos nativos transmitidos pela ponte. Ao desconectar ou fechar a janela, o DSNative aguarda a remoção do USB virtual e a restauração do filtro.
+
+A janela fixa de 1100 × 780 usa o layout da prévia HTML. A **Visão geral** mostra a atividade de háptica nativa. Em **Feedback háptico**, os comandos de vibração convencional aparecem em um gráfico separado. Os gráficos acompanham os últimos 60 segundos da sessão.
 
 ## Bancada Windows 11 x64
 

@@ -1,29 +1,19 @@
 """Windows desktop window and its bridge subprocess."""
 
-import ctypes
 from dataclasses import dataclass
-import math
+import logging
 import os
 from pathlib import Path
 from queue import Empty, SimpleQueue
 import subprocess
 import sys
-from threading import Thread
-from time import monotonic
-import tkinter as tk
-from tkinter import ttk
+from threading import Lock, Thread
+from time import monotonic, sleep
 
 from .profiles import load_profiles, save_profile
 from .session_status import Phase, Status
 
 
-BG = "#0b121e"
-CARD = "#142135"
-INK = "#f0f5ff"
-MUTED = "#a4b8d2"
-BLUE = "#6aaeff"
-GREEN = "#70e3a9"
-WARN = "#ffc28c"
 COPY = {
     Phase.WAITING: ("Aguardando DualSense", "Ligue o controle e conecte-o ao Windows por Bluetooth."),
     Phase.SELECTING: ("Escolha o controle", "Aperte X no DualSense que você quer usar. Os outros continuam conectados ao Windows."),
@@ -46,13 +36,6 @@ COPY = {
 @dataclass(frozen=True)
 class Exited:
     code: int
-
-
-def animations_enabled():
-    if sys.platform != "win32":
-        return False
-    setting = ctypes.c_int()
-    return bool(ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(setting), 0) and setting.value)
 
 
 def worker_command(executable):
@@ -103,276 +86,206 @@ class WorkerProcess:
             pass
 
 
-class DesktopWindow:
-    def __init__(self, root, worker_exe, profiles_path=None):
-        self.root = root
-        self.worker_exe = worker_exe
-        self.profiles_path = profiles_path or Path(os.environ["LOCALAPPDATA"]) / "DSNative" / "profiles.json"
-        self.profiles = {}
-        self.controller_id = None
-        self.worker = None
-        self.stopping = False
-        self.closing = False
-        self.failed = False
-        self.adding = False
-        self.phase = Phase.STOPPED
-        self.phase_started = monotonic()
-        self.motion = animations_enabled()
-        root.title("DSNative")
-        root.configure(bg=BG)
-        root.geometry("780x580")
-        root.minsize(650, 535)
+class DesktopSession:
+    """Owns the worker and profiles independently of the window renderer."""
 
-        style = ttk.Style(root)
-        style.theme_use("clam")
-        style.configure("Action.TButton", padding=(19, 9), font=("Segoe UI", 11, "bold"),
-                        foreground=BG, background=BLUE, borderwidth=0)
-        style.map("Action.TButton", background=[("disabled", "#40506a"), ("active", "#9fc9ff")],
-                  foreground=[("disabled", INK)])
-        shell = tk.Frame(root, bg=BG, padx=26, pady=23)
-        shell.pack(fill="both", expand=True)
-        self.label(shell, "DSNative", 24, bold=True).pack(anchor="w")
-        self.label(shell, "DualSense sem fio", 11, color=MUTED).pack(anchor="w", pady=(0, 18))
-
-        card = tk.Frame(shell, bg=CARD, padx=19, pady=18, highlightthickness=1,
-                        highlightbackground="#2c3e58")
-        card.pack(fill="both", expand=True)
-        card.columnconfigure(0, weight=1)
-        card.rowconfigure(0, weight=1)
-        area = tk.Frame(card, bg=CARD)
-        area.grid(row=0, column=0, sticky="w")
-        self.title = self.label(area, "", 20, bold=True, bg=CARD)
-        self.title.pack(anchor="w")
-        self.description = self.label(area, "", 11, color=MUTED, bg=CARD, wrap=270)
-        self.description.pack(anchor="w", pady=(7, 14))
-        self.action = ttk.Button(area, text="Conectar", command=self.toggle, style="Action.TButton")
-        self.action.pack(anchor="w")
-        self.step = self.label(area, "", 10, color=BLUE, bg=CARD)
-        self.step.pack(anchor="w", pady=(6, 0))
-
-        image_path = Path(__file__).with_name("preview") / "dualsense.png"
+    def __init__(self, worker_exe, profiles_path):
+        self._worker_exe = worker_exe
+        self._window = None
+        self._profiles_path = profiles_path
+        self._lock = Lock()
+        self._worker = None
+        self._adding = False
+        self._stopping = False
+        self._close_pending = False
+        self._selected = None
+        self._notice = ""
+        self._profiles = {}
+        self._status = Status(Phase.STOPPED)
+        self._revision = 0
         try:
-            self.art = tk.PhotoImage(file=str(image_path)).subsample(6, 6)
-        except tk.TclError:
-            self.art = None
-        if self.art is not None:
-            width = self.art.width() + 18
-            height = self.art.height() + 24
-            self.visual = tk.Canvas(card, width=width, height=height, bg=CARD, highlightthickness=0)
-            self.visual.grid(row=0, column=1, padx=(8, 0))
-            self.visual.create_image(width / 2, self.art.height() / 2 + 1, image=self.art)
-            self.dots = [
-                self.visual.create_oval(width / 2 + x - 3, height - 17, width / 2 + x + 3, height - 11,
-                                        outline="", state="hidden")
-                for x in (-11, 0, 11)
-            ]
-
-        metrics = tk.Frame(shell, bg=BG)
-        metrics.pack(fill="x", pady=(14, 0))
-        for column in range(3):
-            metrics.columnconfigure(column, weight=1, uniform="metric")
-        self.battery = self.metric(metrics, 0, "Bateria")
-        self.usb = self.metric(metrics, 1, "USB virtual")
-        self.haptics = self.metric(metrics, 2, "Háptica nativa")
-        self.label(shell, "Os efeitos hápticos nativos dependem do jogo.", 10, color=MUTED).pack(
-            anchor="w", pady=(9, 0))
-
-        profiles = tk.Frame(shell, bg=BG)
-        profiles.pack(fill="x", pady=(12, 0))
-        self.label(profiles, "Perfil do controle", 10, color=MUTED).grid(row=0, column=0, sticky="w")
-        self.profile_choice = ttk.Combobox(profiles, state="readonly", width=26)
-        self.profile_choice.grid(row=1, column=0, sticky="ew", padx=(0, 8))
-        self.label(profiles, "Nome do controle conectado", 10, color=MUTED).grid(row=0, column=1, sticky="w")
-        self.profile_name = ttk.Entry(profiles, state="disabled", width=23)
-        self.profile_name.grid(row=1, column=1, sticky="ew", padx=(0, 8))
-        self.save_button = ttk.Button(profiles, text="Salvar perfil", command=self.save_active_profile, state="disabled")
-        self.save_button.grid(row=1, column=2, sticky="w")
-        self.add_button = ttk.Button(profiles, text="Adicionar controle", command=lambda: self.start(adding=True))
-        self.add_button.grid(row=1, column=3, sticky="w", padx=(8, 0))
-        self.profile_status = self.label(profiles, "", 10, color=MUTED, wrap=570)
-        self.profile_status.grid(row=2, column=0, columnspan=4, sticky="w", pady=(5, 0))
-        try:
-            self.profiles = load_profiles(self.profiles_path)
+            self._profiles = load_profiles(profiles_path)
         except (OSError, ValueError) as error:
-            self.profile_status.configure(text=str(error))
-        self.load_profile_options()
-        self.update_status(Status(Phase.STOPPED))
-        self.action.focus_set()
-        root.protocol("WM_DELETE_WINDOW", self.close)
-        root.after(80, self.poll)
-        if self.art is not None:
-            self.animate()
+            self._notice = str(error)
 
-    @staticmethod
-    def label(parent, text, size, *, color=INK, bold=False, bg=BG, wrap=0):
-        return tk.Label(parent, text=text, font=("Segoe UI", size, "bold" if bold else "normal"),
-                        bg=bg, fg=color, anchor="w", justify="left", wraplength=wrap)
+    def _update(self, status):
+        self._status = status
+        self._revision += 1
 
-    def metric(self, parent, column, text):
-        box = tk.Frame(parent, bg=CARD, padx=13, pady=9)
-        box.grid(row=0, column=column, sticky="nsew", padx=(0, 8 if column < 2 else 0))
-        self.label(box, text, 10, color=MUTED, bg=CARD).pack(anchor="w")
-        value = self.label(box, "", 15, bold=True, bg=CARD)
-        value.pack(anchor="w")
-        return value
+    def _drain(self):
+        while self._worker is not None:
+            try:
+                event = self._worker.events.get_nowait()
+            except Empty:
+                break
+            if isinstance(event, Exited):
+                self._worker = None
+                self._adding = False
+                self._stopping = False
+                if self._status.phase == Phase.ERROR:
+                    continue
+                if event.code:
+                    self._update(Status(Phase.ERROR, detail="A ponte encerrou inesperadamente."))
+                elif self._status.phase != Phase.CONFIRMED:
+                    self._update(Status(Phase.STOPPED))
+            elif event.phase == Phase.ERROR or (
+                not self._stopping and not (self._adding and event.phase == Phase.STOPPED)
+            ):
+                self._update(event)
 
-    def update_status(self, status):
-        if status.phase != self.phase or status.phase == Phase.BLINKING:
-            self.phase = status.phase
-            self.phase_started = monotonic()
+    def _snapshot_locked(self):
+        self._drain()
+        status = self._status
         title, description = COPY[status.phase]
-        accent = GREEN if status.phase in (Phase.READY, Phase.CONFIRMED) else WARN if status.phase == Phase.ERROR else INK
-        self.title.configure(text=title, fg=accent)
-        self.description.configure(text=status.detail or description)
-        step = {
-            Phase.SEARCHING: "Procurar",
-            Phase.BLINKING: f"Identificar · controle {status.position} de {status.total}",
-            Phase.CONFIRMED: "Salvar perfil",
-        }.get(status.phase, "")
-        self.step.configure(text=step)
-        charge = " · carregando" if status.charging else ""
-        self.battery.configure(text="—" if status.battery is None else f"{status.battery}%{charge}")
-        self.usb.configure(text="Ativo" if status.phase == Phase.READY
-                           else "Em espera" if status.phase == Phase.LINK_LOST else "Inativo")
-        haptics = "—"
-        if status.phase == Phase.READY:
-            packets = f"{status.haptics:,}".replace(",", ".")
-            haptics = f"{packets} pacotes" if status.haptics else "Aguardando sinal"
-        self.haptics.configure(text=haptics)
-        identity = status.controller_id if status.phase in (Phase.READY, Phase.CONFIRMED) else None
-        if identity != self.controller_id:
-            self.controller_id = identity
-            self.profile_name.state(["!disabled"])
-            self.profile_name.delete(0, tk.END)
-            if identity is None:
-                self.profile_name.state(["disabled"])
-                self.save_button.state(["disabled"])
+        profiles = sorted(self._profiles.items(), key=lambda item: item[1].casefold())
+        name = self._profiles.get(status.controller_id, "")
+        return {
+            "phase": status.phase.value, "title": title, "detail": status.detail or description,
+            "battery": status.battery, "charging": status.charging, "haptics": status.haptics,
+            "rumble": status.rumble, "usb_audio": status.usb_audio,
+            "position": status.position, "total": status.total, "revision": self._revision,
+            "busy": self._worker is not None, "adding": self._adding, "stopping": self._stopping,
+            "profiles": [{"id": key, "name": value} for key, value in profiles],
+            "selected": self._selected, "can_save": status.controller_id is not None
+                and status.phase in (Phase.READY, Phase.CONFIRMED),
+            "active_name": name, "notice": self._notice,
+        }
+
+    def snapshot(self):
+        with self._lock:
+            return self._snapshot_locked()
+
+    def select_profile(self, key):
+        with self._lock:
+            self._drain()
+            if self._worker is None and (key is None or isinstance(key, str) and key in self._profiles):
+                self._selected = key
+            return self._snapshot_locked()
+
+    def connect(self):
+        return self._start(adding=False)
+
+    def add_controller(self):
+        return self._start(adding=True)
+
+    def _start(self, adding):
+        with self._lock:
+            self._drain()
+            if self._worker is not None or self._close_pending:
+                return self._snapshot_locked()
+            self._notice = ""
+            try:
+                command = worker_command(self._worker_exe)
+                if adding:
+                    command.append("--add-controller")
+                    for key in self._profiles:
+                        command.extend(("--known-controller", key))
+                elif self._selected is not None:
+                    command.extend(("--profile", self._selected))
+                self._worker = WorkerProcess(command)
+            except OSError as error:
+                self._update(Status(Phase.ERROR, detail=str(error)))
             else:
-                self.profile_name.insert(0, self.profiles.get(identity, ""))
-                self.save_button.state(["!disabled"])
+                self._adding = adding
+                self._update(Status(Phase.SEARCHING if adding else
+                                    Phase.WAITING_PROFILE if self._selected else Phase.WAITING))
+            return self._snapshot_locked()
+
+    def _stop_locked(self):
+        if self._worker is not None and not self._stopping:
+            self._stopping = True
+            detail = "Encerrando a identificação e apagando o LED." if self._adding else ""
+            self._update(Status(Phase.STOPPING, detail=detail))
+            self._worker.stop()
+
+    def disconnect(self):
+        with self._lock:
+            self._drain()
+            self._stop_locked()
+            return self._snapshot_locked()
+
+    def save(self, name):
+        with self._lock:
+            self._drain()
+            status = self._status
+            if not isinstance(name, str) or status.phase not in (Phase.READY, Phase.CONFIRMED):
+                return self._snapshot_locked()
+            try:
+                self._profiles = save_profile(self._profiles_path, status.controller_id, name)
+            except (OSError, ValueError) as error:
+                self._notice = str(error)
+            else:
+                self._selected = status.controller_id
+                self._notice = f"Perfil salvo: {self._profiles[self._selected]}"
                 if status.phase == Phase.CONFIRMED:
-                    self.profile_name.focus_set()
+                    self._update(Status(Phase.STOPPED))
+            return self._snapshot_locked()
 
-    def animate(self):
-        colors = (BLUE, BLUE, BLUE)
-        phase = self.phase
-        elapsed = monotonic() - self.phase_started
-        if phase == Phase.CONFIRMED:
-            colors = (GREEN, GREEN, GREEN)
-        elif self.motion and phase in (Phase.SEARCHING, Phase.BLINKING):
-            cycle = .65 if phase == Phase.BLINKING else .9
-            colors = []
-            for index in range(3):
-                intensity = (1 + math.cos(math.pi * elapsed / cycle - index * .25)) / 2
-                colors.append(f"#{int(37 + 80 * intensity):02x}{int(59 + 126 * intensity):02x}{int(92 + 163 * intensity):02x}")
-        visible = phase in (Phase.SEARCHING, Phase.BLINKING, Phase.CONFIRMED)
-        for dot, color in zip(self.dots, colors):
-            self.visual.itemconfigure(dot, fill=color, state="normal" if visible else "hidden")
-        self.root.after(80, self.animate)
-
-    def load_profile_options(self, selected=None):
-        self.profile_ids = [None, *sorted(self.profiles, key=lambda key: self.profiles[key].casefold())]
-        self.profile_choice.configure(values=("Escolher ao conectar", *(self.profiles[key] for key in self.profile_ids[1:])))
-        self.profile_choice.current(self.profile_ids.index(selected))
-
-    def save_active_profile(self):
-        try:
-            self.profiles = save_profile(self.profiles_path, self.controller_id, self.profile_name.get())
-        except (OSError, ValueError) as error:
-            self.profile_status.configure(text=str(error))
-            return
-        name = self.profiles[self.controller_id]
-        self.profile_name.delete(0, tk.END)
-        self.profile_name.insert(0, name)
-        self.load_profile_options(self.controller_id)
-        self.profile_status.configure(text=f"Perfil salvo: {name}")
-        if self.phase == Phase.CONFIRMED:
-            self.update_status(Status(Phase.STOPPED))
-
-    def toggle(self):
-        if self.worker is not None:
-            self.stop()
-            return
-        self.start()
-
-    def start(self, adding=False):
-        if self.worker is not None:
-            return
-        self.failed = False
-        index = self.profile_choice.current()
-        profile = self.profile_ids[index] if index >= 0 else None
-        try:
-            command = worker_command(self.worker_exe)
-            if adding:
-                command.append("--add-controller")
-                for known in self.profiles:
-                    command.extend(["--known-controller", known])
-            elif profile is not None:
-                command.extend(["--profile", profile])
-            self.worker = WorkerProcess(command)
-        except OSError as error:
-            self.update_status(Status(Phase.ERROR, detail=str(error)))
-            return
-        self.action.configure(text="Cancelar")
-        self.adding = adding
-        self.add_button.state(["disabled"])
-        self.profile_choice.configure(state="disabled")
-        initial = Phase.SEARCHING if adding else Phase.WAITING_PROFILE if profile else Phase.WAITING
-        self.update_status(Status(initial))
-
-    def stop(self):
-        if not self.stopping:
-            self.stopping = True
-            self.action.state(["disabled"])
-            detail = "Encerrando a identificação e apagando o LED." if self.adding else ""
-            self.update_status(Status(Phase.STOPPING, detail=detail))
-            self.worker.stop()
+    def minimize(self):
+        self._window.minimize()
 
     def close(self):
-        if self.worker is None:
-            self.root.destroy()
-            return
-        self.closing = True
-        self.stop()
+        self._window.destroy()
 
-    def poll(self):
-        if self.worker is not None:
-            while True:
-                try:
-                    event = self.worker.events.get_nowait()
-                except Empty:
+    def _close(self, window):
+        with self._lock:
+            self._drain()
+            if self._worker is None:
+                return True
+            if not self._close_pending:
+                self._close_pending = True
+                self._stop_locked()
+                Thread(target=self._await_cleanup, args=(window,), daemon=True).start()
+            return False
+
+    def _await_cleanup(self, window):
+        while True:
+            with self._lock:
+                self._drain()
+                if self._worker is None:
+                    self._close_pending = False
+                    failed = self._status.phase == Phase.ERROR
                     break
-                if isinstance(event, Exited):
-                    self.worker = None
-                    self.stopping = False
-                    self.action.configure(text="Conectar")
-                    self.action.state(["!disabled"])
-                    self.add_button.state(["!disabled"])
-                    self.profile_choice.configure(state="readonly")
-                    if event.code and not self.failed:
-                        self.failed = True
-                        self.update_status(Status(Phase.ERROR, detail="A ponte encerrou inesperadamente."))
-                    elif not self.failed and self.phase != Phase.CONFIRMED:
-                        self.update_status(Status(Phase.STOPPED))
-                    self.adding = False
-                    if self.closing and not self.failed:
-                        self.root.destroy()
-                        return
-                    self.closing = False
-                    break
-                if event.phase == Phase.ERROR:
-                    self.failed = True
-                if self.adding and event.phase == Phase.STOPPED:
-                    continue
-                if not self.stopping or event.phase == Phase.ERROR:
-                    self.update_status(event)
-                    if event.phase == Phase.READY:
-                        self.action.configure(text="Desconectar")
-        self.root.after(80, self.poll)
+            sleep(.1)
+        if not failed:
+            window.destroy()
 
 
-def open_desktop(worker_exe):
-    root = tk.Tk()
-    DesktopWindow(root, worker_exe)
-    root.mainloop()
-    return 0
+def open_desktop(worker_exe, check_renderer=False):
+    import webview
+
+    profiles = Path(os.environ["LOCALAPPDATA"]) / "DSNative" / "profiles.json"
+    session = DesktopSession(worker_exe, profiles)
+    page = Path(__file__).with_name("preview") / "app.html"
+    window = webview.create_window(
+        "DSNative", page.resolve().as_uri(), js_api=session, width=1100, height=780,
+        frameless=True, resizable=False, easy_drag=False, background_color="#0b111d",
+    )
+    session._window = window
+    window.events.closing += lambda: session._close(window)
+    failures = []
+
+    def verify_window():
+        try:
+            if not window.events.loaded.wait(20):
+                raise RuntimeError("A interface HTML não terminou de carregar.")
+            deadline = monotonic() + 12
+            while monotonic() < deadline:
+                if window.evaluate_js("""
+                    document.body.hasAttribute('data-app') &&
+                    document.querySelector('h1')?.textContent === 'Visão geral' &&
+                    document.querySelectorAll('.window-control').length === 2 &&
+                    document.querySelector('[data-chart="haptics"]') !== null &&
+                    document.querySelector('#light-label')?.textContent === 'Desconectado'
+                """):
+                    return
+                sleep(.2)
+            raise RuntimeError("A janela não exibiu o painel, o gráfico e o estado real da ponte.")
+        except Exception as error:
+            failures.append(error)
+            logging.getLogger(__name__).error("%s", error)
+        finally:
+            window.destroy()
+
+    webview.start(func=verify_window if check_renderer else None, gui="edgechromium", private_mode=True)
+    return int(bool(failures))

@@ -7,6 +7,8 @@ const vm = require("node:vm");
 const path = require("node:path");
 
 const source = fs.readFileSync(path.join(__dirname, "../dsnative/preview/preview.js"), "utf8");
+const navigation = fs.readFileSync(path.join(__dirname, "../dsnative/preview/navigation.js"), "utf8");
+const charts = fs.readFileSync(path.join(__dirname, "../dsnative/preview/charts.js"), "utf8");
 const renderer = fs.readFileSync(path.join(__dirname, "../dsnative/preview/controller.js"), "utf8");
 
 function simulate() {
@@ -34,8 +36,9 @@ function simulate() {
   window.DSNativeControllerPreview = class {
     show(color, pulses) { draws.push([color, pulses]); }
   };
-  vm.runInNewContext(source, {
+  vm.runInNewContext([navigation, charts, source].join("\n"), {
     document, window, location: page,
+    getComputedStyle: () => ({ getPropertyValue() {} }),
     setTimeout(callback) { timerCallback = callback; return 1; },
     clearTimeout() { timerCallback = null; },
   });
@@ -79,6 +82,32 @@ test("controller enrollment flashes one candidate at a time and saves the confir
   assert.match(app.html(), /Controle 1 de 1/);
   app.use("cancel-controller");
   assert.match(app.html(), /<li>&lt;Sala&gt;<\/li>/);
+});
+
+test("charts calculate separate rates and reset when a new connection starts", () => {
+  const window = {};
+  vm.runInNewContext(charts, { window });
+  const monitor = { previous: null, points: [] };
+  const ready = (haptics, rumble, usb_audio) => ({ phase: "ready", haptics, rumble, usb_audio });
+  const sample = window.DSNativeCharts.sample;
+  sample(monitor, ready(10, 2, 400), 0);
+  sample(monitor, ready(15, 3, 700), 500);
+  assert.equal(monitor.points.length, 0);
+  sample(monitor, ready(22, 6, 1300), 1500);
+  const [measured] = monitor.points;
+  assert.equal(measured.haptics, 8);
+  assert.equal(measured.rumble, 4 / 1.5);
+  assert.equal(measured.usb_audio, 600);
+  sample(monitor, { phase: "stopped" }, 2000);
+  sample(monitor, ready(0, 0, 0), 3000);
+  assert.equal(monitor.points.length, 0);
+});
+
+test("the mockup places native activity below the overview cards and separates rumble in feedback", () => {
+  const app = simulate();
+  assert.match(app.html(), /class="cards"[\s\S]*data-chart="haptics"/);
+  app.open("feedback");
+  assert.match(app.html(), /data-chart="haptics"[\s\S]*data-chart="rumble"/);
 });
 
 test("all nine navigation entries render their own view", () => {

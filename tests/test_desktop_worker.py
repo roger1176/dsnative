@@ -1,10 +1,14 @@
 import asyncio
 import os
+from pathlib import Path
+from queue import SimpleQueue
 import sys
+from tempfile import TemporaryDirectory
 from threading import Event, Thread
 import unittest
+from unittest.mock import Mock, patch
 
-from dsnative.desktop import Exited, WorkerProcess
+from dsnative.desktop import DesktopSession, Exited, WorkerProcess
 from dsnative.desktop_worker import supervise, watch_parent
 from dsnative.session_status import Phase, Status
 
@@ -82,3 +86,37 @@ class SupervisorTests(unittest.IsolatedAsyncioTestCase):
 
         with self.assertRaisesRegex(OSError, "could not restore filter"):
             await asyncio.wait_for(supervise(connection(), stopped, lambda _: None), 1)
+
+
+class DesktopSessionTests(unittest.TestCase):
+    def test_live_connection_metrics_remain_distinct_and_stop_waits_for_exit(self):
+        with TemporaryDirectory() as directory:
+            worker = Mock(events=SimpleQueue())
+            session = DesktopSession(None, Path(directory) / "profiles.json")
+            with patch("dsnative.desktop.worker_command", return_value=["bridge", "worker"]), \
+                    patch("dsnative.desktop.WorkerProcess", return_value=worker):
+                self.assertEqual(session.connect()["phase"], "waiting")
+            worker.events.put(Status(Phase.READY, 80, haptics=11, rumble=4, usb_audio=213))
+            snapshot = session.snapshot()
+            self.assertEqual((snapshot["haptics"], snapshot["rumble"], snapshot["usb_audio"]), (11, 4, 213))
+            self.assertEqual(snapshot["battery"], 80)
+            self.assertTrue(session.disconnect()["busy"])
+            worker.stop.assert_called_once()
+            worker.events.put(Status(Phase.STOPPED))
+            worker.events.put(Exited(0))
+            self.assertFalse(session.snapshot()["busy"])
+
+    def test_enrollment_confirmation_survives_worker_exit_and_can_be_saved(self):
+        with TemporaryDirectory() as directory:
+            worker = Mock(events=SimpleQueue())
+            session = DesktopSession(None, Path(directory) / "profiles.json")
+            with patch("dsnative.desktop.worker_command", return_value=["bridge", "worker"]), \
+                    patch("dsnative.desktop.WorkerProcess", return_value=worker):
+                session.add_controller()
+            worker.events.put(Status(Phase.CONFIRMED, controller_id="a" * 64))
+            worker.events.put(Status(Phase.STOPPED))
+            worker.events.put(Exited(0))
+            self.assertTrue(session.snapshot()["can_save"])
+            saved = session.save("Sala")
+            self.assertEqual(saved["phase"], "stopped")
+            self.assertEqual(saved["profiles"], [{"id": "a" * 64, "name": "Sala"}])

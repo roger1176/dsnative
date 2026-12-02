@@ -1,16 +1,5 @@
 "use strict";
 
-const pages = [
-  ["visao-geral", "Visão geral", "M3 10l9-7 9 7v10h-6v-6H9v6H3z"],
-  ["controles", "Controles", "M3 6h18M3 12h18M3 18h18M8 4v4m8 2v4m-5 2v4"],
-  ["emulacao", "Emulação", "M12 20V4m-2 2 2-2 2 2m-8 8v-3m0 0h6m0 5h6v-4m-1-1h2v2h-2z"],
-  ["feedback", "Feedback háptico", "M2 12h3l3-6 4 12 4-12 3 6h3"],
-  ["gatilhos", "Gatilhos adaptáveis", "M4 6h16v4l-4 8H8l-4-8zM9 10h6"],
-  ["perfis", "Perfis", "m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5"],
-  ["diagnosticos", "Diagnósticos", "M4 19h16M5 15l4-4 4 4 6-8m-4 0h4v4"],
-  ["configuracoes", "Configurações", "M6 8h12M6 16h12M9 5v6m6 2v6"],
-  ["sobre", "Sobre", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 11v6m0-10v1"],
-];
 const scenarios = {
   connected: ["Conectado", "O controle está disponível para a ponte.", "good"],
   waiting: ["Aguardando controle", "A interface indica que o controle está indisponível.", ""],
@@ -47,6 +36,14 @@ const model = new window.DSNativeControllerPreview(
   document.querySelector("#model-turn"),
   document.querySelector("#model-status"),
 );
+const charts = window.DSNativeCharts;
+const exampleMonitor = { points: [
+  { time: 0, haptics: 0, rumble: 0 }, { time: 8000, haptics: 3, rumble: 0 },
+  { time: 16000, haptics: 10, rumble: 1 }, { time: 24000, haptics: 7, rumble: 1 },
+  { time: 32000, haptics: 24, rumble: 0 }, { time: 40000, haptics: 19, rumble: 3 },
+  { time: 48000, haptics: 8, rumble: 0 }, { time: 56000, haptics: 16, rumble: 0 },
+] };
+const nativeChart = () => charts.panel("haptics", "Háptica nativa", "pacotes Bluetooth/s");
 const pageLabels = new Map(pages.map(([id, name]) => [id, name]));
 let cue = null;
 let cueTimer = null;
@@ -145,6 +142,7 @@ function overview() {
       ${metric("Conexão física", physical())}
       ${metric("USB virtual", usb(), "", active() ? "good" : state.scenario === "error" && state.bridge ? "warn" : "")}
     </div>
+    <div class="panel-stack">${nativeChart()}</div>
     <section class="panel scenario">
       <div class="panel-head">
         <div><h2>Simular um estado</h2><p>O cenário afeta as telas e os controles desta demonstração.</p></div>
@@ -195,7 +193,7 @@ const renderPages = {
       <section class="panel"><h2>Vibração convencional</h2><p>Simula comandos HID de rumble.</p>
         <div class="setting-row">${button("rumble", "Simular rumble", !active())}<strong>${count(state.rumble, "comando")}</strong></div>
       </section>
-    </div>`,
+    </div><div class="feedback-charts">${nativeChart()}${charts.panel("rumble", "Vibração convencional", "comandos HID/s")}</div>`,
   gatilhos: () => `
     <section class="panel"><h2>Resistência simulada</h2><p>Ajuste a força dos gatilhos esquerdo e direito nesta prévia.</p>
       ${range("left", "L2 · Esquerdo")}${range("right", "R2 · Direito")}
@@ -297,6 +295,7 @@ function render(focusSelector) {
     else link.removeAttribute("aria-current");
   }
   renderLight();
+  charts.paint(content, exampleMonitor, true, true);
   if (focusSelector) content.querySelector(focusSelector)?.focus();
 }
 
@@ -310,6 +309,7 @@ function toggleTheme() {
   state.theme = state.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = state.theme;
   theme.textContent = state.theme === "dark" ? "Tema claro" : "Tema escuro";
+  charts.paint(content, exampleMonitor, true, true);
 }
 
 window.addEventListener("hashchange", () => {
@@ -325,6 +325,7 @@ document.querySelector(".skip-link").addEventListener("click", event => {
   document.querySelector("#conteudo").focus();
 });
 theme.addEventListener("click", toggleTheme);
+window.addEventListener("resize", () => charts.paint(content, exampleMonitor, true, true));
 content.addEventListener("click", event => {
   const action = event.target.closest("[data-action]")?.dataset.action;
   if (action === "add-controller" && !state.enrollment) {

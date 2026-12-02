@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>DSNative</title>
+  <link rel="stylesheet" href="preview.css">
+  <script src="vendor/three-3d.js" defer></script>
+  <script src="vendor/dualsense-glb.js" defer></script>
+  <script src="controller.js" defer></script>
+  <script src="charts.js" defer></script>
+  <script src="navigation.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body data-app>
+  <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <header class="window-bar" aria-label="Barra da janela">
+    <div class="window-caption pywebview-drag-region">DSNative</div>
+    <button type="button" class="window-control" aria-label="Minimizar" id="window-minimize">−</button>
+    <button type="button" class="window-control window-close" aria-label="Fechar" id="window-close">×</button>
+  </header>
+  <aside class="sidebar">
+    <a href="#visao-geral" class="brand" aria-label="DSNative, Visão geral">
+      <svg viewBox="0 0 32 32" width="30" height="30" fill="none" aria-hidden="true">
+        <path d="m14 9 6-6 9 9-6 6m-5 5-6 6-9-9 6-6m2 7 10-10" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>
+      <span>DSNative</span>
+    </a>
+    <nav aria-label="Navegação principal" id="navigation"></nav>
+    <div class="sidebar-footer"><span class="dot demo-dot"></span> Aplicativo para Windows</div>
+  </aside>
+  <main id="conteudo" tabindex="-1">
+    <header class="toolbar">
+      <div class="light-chip" id="light-chip"><span class="dot"></span><span id="light-label"></span></div>
+      <button type="button" class="quiet-button" id="theme">Tema claro</button>
+    </header>
+    <aside id="light-stage" class="light-stage" aria-labelledby="light-title" hidden>
+      <div class="controller-scene" aria-hidden="true">
+        <div id="controller-model" class="controller-model">
+          <img src="dualsense.png" width="1536" height="1024" alt="" draggable="false" data-model-fallback>
+          <canvas width="600" height="400" hidden></canvas>
+        </div>
+      </div>
+      <div>
+        <h2 id="light-title"></h2>
+        <p id="light-detail"></p>
+        <p class="model-status" id="model-status">Carregando modelo 3D…</p>
+        <button type="button" class="quiet-button model-turn" id="model-turn" disabled>Ver verso</button>
+      </div>
+    </aside>
+    <div class="workspace" id="content"></div>
+    <p class="sr-only" aria-live="polite" id="announcement"></p>
+  </main>
+  <noscript>Ative o JavaScript para navegar na demonstração.</noscript>
+</body>
+</html>

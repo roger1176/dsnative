@@ -35,6 +35,8 @@ class Status:
     controller_id: str | None = None
     position: int = 0
     total: int = 0
+    rumble: int = 0
+    usb_audio: int = 0
 
     def encode(self):
         return json.dumps(asdict(self), ensure_ascii=True)
@@ -52,12 +54,15 @@ class Status:
         controller_id = record.get("controller_id")
         position = record.get("position", 0)
         total = record.get("total", 0)
+        rumble = record.get("rumble", 0)
+        usb_audio = record.get("usb_audio", 0)
         if not (
             (battery is None or type(battery) is int and 0 <= battery <= 100)
             and type(haptics) is int and haptics >= 0
             and type(charging) is bool and isinstance(detail, str)
             and (controller_id is None or valid_controller_id(controller_id))
             and type(position) is int and type(total) is int and 0 <= position <= total
+            and type(rumble) is int and rumble >= 0 and type(usb_audio) is int and usb_audio >= 0
         ):
             raise ValueError("Invalid status values")
-        return cls(phase, battery, charging, haptics, detail, controller_id, position, total)
+        return cls(phase, battery, charging, haptics, detail, controller_id, position, total, rumble, usb_audio)

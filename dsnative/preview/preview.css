@@ -29,7 +29,7 @@
   --warning: #8b4806;
 }
 * { box-sizing: border-box; }
-body { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; margin: 0; background: var(--bg); color: var(--text); }
+body { display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: 40px 1fr; min-height: 100vh; margin: 0; background: var(--bg); color: var(--text); }
 button, select, input { font: inherit; }
 button, select { color: var(--text); }
 a { color: var(--accent); }
@@ -43,6 +43,12 @@ nav a { display: flex; align-items: center; gap: 11px; padding: 11px 12px; borde
 nav a:hover, nav a:focus-visible { background: var(--field); color: var(--text); }
 nav [aria-current="page"] { background: var(--active); color: var(--text); font-weight: 650; }
 nav svg { flex: 0 0 19px; color: var(--accent); }
+.window-bar { grid-column: 1 / -1; display: flex; height: 40px; background: var(--sidebar); border-bottom: 1px solid var(--edge); user-select: none; }
+.window-caption { flex: 1; display: flex; align-items: center; padding: 0 21px; color: var(--muted); font-size: 12px; letter-spacing: .02em; }
+.window-control { width: 48px; border: 0; background: transparent; color: var(--text); font-size: 18px; }
+.window-control:disabled { cursor: default; }
+.window-control:not(:disabled):hover { background: var(--field); }
+.window-close:not(:disabled):hover { background: #b32e46; color: white; }
 .sidebar-footer { margin-top: auto; padding: 13px 9px 3px; color: var(--muted); font-size: 13px; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: currentColor; }
 .demo-dot { color: var(--accent); }
@@ -70,7 +76,7 @@ p { margin: 0; }
 .hero small { color: #abc7f1; }
 .hero p { color: #bacce8; max-width: 31ch; }
 .hero-visual { position: relative; align-self: stretch; min-height: 268px; overflow: hidden; background: radial-gradient(ellipse at 52% 68%, #183c73, transparent 70%); }
-.controller-art { position: absolute; inset: 0; margin: auto; width: min(100%, 553px); height: auto; aspect-ratio: 1.48; background: url("../../docs/images/dsnative-mockup.png") no-repeat 94% 42% / 226% auto; mask-image: radial-gradient(ellipse 65% 61% at 53% 48%, #000 64%, transparent 98%); }
+.controller-art { position: absolute; inset: 0; margin: auto; width: min(96%, 553px); height: auto; aspect-ratio: 3 / 2; background: url("dualsense.png") center / contain no-repeat; filter: drop-shadow(0 15px 18px rgb(0 0 0 / .28)); }
 .hero .good { color: #83f2bd; }
 .hero .warn { color: #ffd194; }
 .status { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
@@ -87,6 +93,18 @@ p { margin: 0; }
 .panel-stack, .settings-grid { display: grid; gap: 14px; margin-top: 18px; }
 .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .panel-head, .setting-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.dashboard-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.chart-panel { display: grid; row-gap: 13px; }
+.chart-panel .chart-unit { align-self: start; color: var(--muted); white-space: nowrap; font-size: 12px; }
+.chart-panel canvas { display: block; width: 100%; height: 122px; }
+.chart-panel .chart-summary { margin: 0; font-size: 12px; }
+.feedback-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+body[data-app] { height: 100vh; overflow: hidden; }
+body[data-app] main { min-height: 0; overflow: auto; }
+body[data-app] .sidebar { min-height: 0; overflow: auto; }
+.wide-input { min-width: 150px; width: min(100%, 320px); }
+.profile-input { width: min(100%, 285px); padding: 8px 12px; background: var(--field); border: 1px solid var(--edge); border-radius: 9px; color: var(--text); }
+.profile-notice { margin-top: 12px; color: var(--accent); }
 .panel p { color: var(--muted); margin-top: 7px; max-width: 63ch; }
 .scenario { margin-top: 24px; }
 select, .quiet-button, .primary-button { border: 1px solid var(--edge); background: var(--field); border-radius: 9px; padding: 8px 12px; }
@@ -99,7 +117,7 @@ select, .quiet-button, .primary-button { border: 1px solid var(--edge); backgrou
 .enrollment-name { display: grid; gap: 6px; max-width: 320px; margin: 14px 0; }
 .enrollment-name input { border: 1px solid var(--edge); background: var(--field); color: inherit; border-radius: 9px; padding: 9px 12px; }
 .enrollment-error:empty { display: none; }
-.enrollment-error { color: var(--warn); }
+.enrollment-error { color: var(--warning); }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .55; cursor: default; }
 .setting-row + .setting-row { padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--edge); }
@@ -120,6 +138,7 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .hero-visual { min-height: 210px; }
   .settings-grid { grid-template-columns: 1fr; }
+  .feedback-charts { grid-template-columns: 1fr; }
 }
 @media (max-width: 660px) {
   body { display: block; }

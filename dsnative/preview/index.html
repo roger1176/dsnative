@@ -9,10 +9,17 @@
   <script src="vendor/three-3d.js" defer></script>
   <script src="vendor/dualsense-glb.js" defer></script>
   <script src="controller.js" defer></script>
+  <script src="charts.js" defer></script>
+  <script src="navigation.js" defer></script>
   <script src="preview.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+  <header class="window-bar" aria-label="Barra da janela">
+    <div class="window-caption">DSNative</div>
+    <button type="button" class="window-control" aria-label="Minimizar" disabled>−</button>
+    <button type="button" class="window-control window-close" aria-label="Fechar" disabled>×</button>
+  </header>
   <aside class="sidebar">
     <a href="#visao-geral" class="brand" aria-label="DSNative, Visão geral">
       <svg viewBox="0 0 32 32" width="30" height="30" fill="none" aria-hidden="true">

@@ -49,6 +49,7 @@ def arguments():
     commands.add_parser("recover", help="Restaura o filtro de uma sessão interrompida")
     app = commands.add_parser("app", help="Abre a janela do DSNative")
     app.add_argument("--worker-exe", type=Path, help="Executável dedicado da ponte em builds de desenvolvimento")
+    app.add_argument("--check-renderer", action="store_true", help="Verifica o painel HTML e o encerra")
     worker = commands.add_parser("worker", help="Executa a ponte controlada pela janela")
     worker_mode = worker.add_mutually_exclusive_group()
     worker_mode.add_argument("--profile", type=controller_id)
@@ -118,7 +119,8 @@ async def report_bridge(device, server, emit, identity):
         ready = device.online and server.importer is not None
         percent, charge = battery(device.latest) if ready else (None, None)
         phase = Phase.READY if ready else Phase.USB_LOST if device.online else Phase.LINK_LOST
-        status = Status(phase, percent, charge == "charging", device.bt_audio_effects, controller_id=identity)
+        status = Status(phase, percent, charge == "charging", device.bt_audio_effects,
+                        controller_id=identity, rumble=device.rumble_reports, usb_audio=device.audio_packets)
         if status != previous:
             emit(status)
             previous = status
@@ -260,7 +262,7 @@ def main():
             return 2
         from .desktop import open_desktop
 
-        return open_desktop(options.worker_exe)
+        return open_desktop(options.worker_exe, options.check_renderer)
     if sys.platform != "win32":
         LOG.error("A interface HID deste protótipo requer Windows 11")
         return 2

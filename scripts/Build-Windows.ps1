@@ -22,10 +22,14 @@ if ($PythonExecutable) {
 } else {
     Invoke-Checked py @('-3.13-64', '-m', 'venv', $venv)
 }
-Invoke-Checked $python @('-c', "import platform, sys, tkinter; assert sys.platform == 'win32' and platform.machine() == 'AMD64'")
+Invoke-Checked $python @('-c', "import platform, sys; assert sys.platform == 'win32' and platform.machine() == 'AMD64'")
 Invoke-Checked $python @(
     '-m', 'pip', '--disable-pip-version-check', 'install', '--only-binary=:all:', '--require-hashes',
     '-r', (Join-Path $root 'requirements.txt'), '-r', (Join-Path $PSScriptRoot 'windows-build-requirements.txt')
+)
+Invoke-Checked $python @(
+    '-m', 'pip', '--disable-pip-version-check', 'install', '--only-binary=:all:', '--no-binary=proxy-tools',
+    '--no-build-isolation', '--require-hashes', '-r', (Join-Path $PSScriptRoot 'windows-desktop-requirements.txt')
 )
 Invoke-Checked $python @(
     '-m', 'PyInstaller', '--clean', '--noconfirm', '--log-level', 'ERROR',
