@@ -1,64 +1,39 @@
 # DSNative
 
-**Wireless connection. Native experience.**
+Use um DualSense padrão por Bluetooth em jogos de Windows 11 x64 que enviam efeitos ao controle por USB. O DSNative apresenta ao jogo um único dispositivo USB virtual com HID e USB Audio. Ele lê os canais de áudio háptico enviados pelo jogo e os encaminha aos atuadores do controle por Bluetooth. A vibração convencional e os gatilhos percorrem o caminho HID.
 
-DSNative apresenta um DualSense Bluetooth ao Windows 11 e aos jogos como um dispositivo USB virtual composto, com HID e USB Audio. O projeto tem uma ponte de bancada e uma janela de desenvolvimento para conectar o controle. Alan Wake 2 é um dos títulos principais no [roteiro de validação](VALIDATION.md).
+**[Baixar o instalador para Windows 11 x64](https://github.com/roger1176/dsnative/releases/download/v0.2.0/DSNative-Setup-Windows-x64.exe)** · [Arquivos e somas SHA-256 da v0.2.0](https://github.com/roger1176/dsnative/releases/tag/v0.2.0)
 
-## Mockup da interface
+## Primeira conexão
 
-![Conceito da tela Visão geral do DSNative em tema escuro, com um DualSense conectado via Bluetooth, bateria em 78% e USB virtual ativo](docs/images/dsnative-mockup.png)
+1. Emparelhe o DualSense nas configurações de Bluetooth do Windows e deixe o cabo desconectado.
+2. Execute o instalador. Ele instala o app para o usuário atual e verifica os drivers usbip-win2 e HidHide. Para instalar um driver ausente, é preciso internet e autorização de administrador. Reinicie se o instalador solicitar. O executável do DSNative é distribuído sem assinatura digital.
+3. Abra o DSNative pelo menu Iniciar. Em **Adicionar controle**, aperte **X** no controle cujo LED branco estiver piscando e salve um nome para o perfil.
+4. Selecione o perfil e clique em **Conectar**. Aguarde a indicação de USB virtual ativo antes de abrir o jogo. Mantenha seus fones ou alto-falantes como saída padrão do Windows e do jogo.
 
-Conceito visual da interface planejada para Windows 11. Os indicadores são ilustrativos.
+## Interface do aplicativo
 
-A prévia navegável funciona offline no macOS, no Windows e no Linux. Abra-a com `python -m dsnative preview` ou abra `dsnative/preview/index.html` no navegador a partir do repositório clonado. A prévia permite simular os estados da conexão, navegar pelas telas, aplicar perfis e alternar o tema. Os controles da prévia operam apenas sobre dados simulados.
+![Janela do DSNative no Windows, na tela Visão geral, com o controle desconectado](docs/images/dsnative-windows.png)
 
-Em **Controles**, um modelo 3D texturizado do DualSense mostra o significado da barra de luz. Use **Ver verso** para girá-lo. Azul indica configuração, ciano identifica o controle, laranja acompanha testes, vermelho indica falha na emulação e verde confirma uma cor salva no perfil da sessão. A visualização respeita a preferência por movimento reduzido e usa uma imagem estática se o WebGL estiver indisponível. [Créditos do modelo e do renderizador](THIRD-PARTY-NOTICES.md)
+Captura do executável da v0.2.0 em uma VM Windows sem controle físico. Na sessão com hardware, a **Visão geral** acompanha a conexão, a bateria disponível e a atividade háptica. A tela **Feedback háptico** mostra os últimos 60 segundos e separa a háptica nativa dos comandos de vibração convencional.
 
-Em **Controles → Adicionar controle**, a demonstração alterna entre dois DualSense simulados. Espere o LED branco aparecer no modelo 3D, use **Simular botão X** e salve um nome para o controle.
+## O que foi validado
 
-## Estado
-
-| Funcionalidade | Evidência |
+| Recurso | Evidência |
 | --- | --- |
-| Tradução HID e emulação USB/IP | Testes de protocolo e loopback. O Windows 11 enumerou o DualSense virtual e entregou um relatório HID a partir do controle Bluetooth. |
-| Toque, IMU, gatilhos, iluminação, vibração e bateria | Campos preservados ou traduzidos em testes com relatórios sintéticos. Validação em controle e jogo pendente. |
-| USB composto e háptica HD | HID, reprodução e captura enumerados no mesmo ContainerId no Windows 11. Háptica sentida no DualSense físico por Bluetooth em bancada e em Alan Wake 2 com HidHide. [Condições do ensaio](VALIDATION.md). |
-| Detecção, USB direto e reconexão | Detecção e entrada verificadas em um DualSense padrão por USB e Bluetooth no Windows 11. Reconexão testada em simulação. |
-| Áudio do alto-falante, fone e microfone físico | Planejados. A captura virtual devolve silêncio. |
-| Interface gráfica | Janela no Windows 11 com conexão gerenciada, bateria, háptica e cadastro de controles. A prévia navegável apresenta o cadastro simulado e o modelo 3D. |
-| Conexão gerenciada | A ponte empacotada conectou o DualSense e restaurou o filtro em uma sessão sem elevação no Predator. A homologação em outros PCs está pendente. |
-| Múltiplos controles e instalador | O app cadastra um controle por vez e permite escolher um perfil salvo. A emulação simultânea ainda está planejada. Há um instalador por usuário para testes. |
-| Prevenção de duplicidade | A conexão gerenciada usa HidHide para isolar o controle Bluetooth. A sessão restaura as alterações que fez no filtro. O modo de bancada também permite configuração manual. |
+| Alan Wake 2 por Bluetooth | Em um Predator com Windows 11 Pro, um DualSense padrão e HidHide, o jogador sentiu o efeito sem cabo. O jogo manteve sessões de áudio na saída habitual e no controle virtual. A ponte registrou 2.009 relatórios Bluetooth com efeito e zero comandos de vibração convencional. |
+| Associação entre HID e áudio | O Windows enumerou o pai USB, HID, reprodução e captura no mesmo ContainerId. Sem ocultar o controle Bluetooth físico, o jogo encontrou dois controles e o endpoint virtual recebeu zero pacotes de áudio no ensaio. |
+| Cadastro e conexão | O cadastro pelo LED e botão X, o salvamento do perfil e a restauração do filtro após desconectar foram exercitados com um controle físico. A seleção entre dois controles foi testada em simulação. A ponte atende um controle por sessão. |
 
-O código portátil pode ser verificado no macOS, Linux ou Windows via `python -m unittest discover -s tests -v`. O teste do fluxo USB/IP usa TCP em loopback e pode precisar de autorização em sandboxes que restringem sockets.
+A latência ponta a ponta, o teste de Alan Wake 2 com o endpoint de áudio desabilitado e a compatibilidade com outros PCs e jogos continuam em aberto. A captura virtual devolve silêncio. O encaminhamento de microfone, fone e alto-falante físicos ainda está planejado. [Condições, logs e limites dos ensaios](VALIDATION.md)
 
-Com Node.js disponível, `node --test tests/test_preview.cjs` verifica navegação e interações simuladas.
+## Distribuição e desenvolvimento
 
-O [GitHub Actions](https://github.com/roger1176/dsnative/actions/workflows/tests.yml) roda as suítes Python no Windows e no macOS, os testes da prévia HTML no Linux e uma verificação da janela empacotada no WebView2. Na branch principal, também testa a instalação integrada dos drivers em uma VM Windows.
+A janela usa Microsoft Edge WebView2. O instalador verifica o SHA-256 dos pacotes oficiais de drivers que baixa e preserva os drivers compartilhados e os perfis locais ao desinstalar o app. A distribuição também inclui um ZIP portátil para quem já preparou os drivers. A partir da v0.2.0, o app exibe um aviso com link quando encontra uma versão mais nova com instalador no GitHub. O download é manual.
 
-A licença do código do DSNative será definida antes de uma distribuição pública. Os descritores HID e USB Audio trazem seu [aviso de terceiros](THIRD-PARTY-NOTICES.md).
+Para gerar os pacotes no Windows x64 com Python 3.13, execute `powershell -File scripts\Build-Windows.ps1`. Inclua `-InnoCompiler CAMINHO\ISCC.exe` para gerar também o instalador. Para executar os testes locais, use `python -m unittest discover -s tests -v` e `node --test tests/test_preview.cjs`. O GitHub Actions também verifica as janelas empacotadas no WebView2 e a instalação dos drivers em uma VM Windows. [Testes do projeto](https://github.com/roger1176/dsnative/actions/workflows/tests.yml)
 
-## Pacote e instalador para Windows 11 x64
-
-Em uma máquina de build Windows x64 com Python 3.13, execute `powershell -File scripts\Build-Windows.ps1`. O ZIP em `dist\windows\DSNative-Windows-x64.zip` inclui o Python e a janela. Extraia a pasta completa e abra **DSNative.exe**. A janela usa o Microsoft Edge WebView2 Runtime. Para usar a ponte, o PC precisa ter usbip-win2 e HidHide instalados conforme a seção de bancada. O pacote é uma compilação de teste sem assinatura.
-
-Passe `-InnoCompiler CAMINHO\ISCC.exe` ao script para gerar também `DSNative-Setup-Windows-x64.exe`. O instalador de teste instala o app para o usuário atual e adiciona o atalho ao menu Iniciar. Quando falta algum driver, o setup baixa a versão oficial, confere o SHA-256 e pede a autorização do Windows para instalá-la. Se o Windows pedir para reiniciar, faça isso antes de usar o app. A remoção do app preserva os drivers compartilhados e os perfis locais. [Inno Setup](https://jrsoftware.org/inno-setup)
-
-O assistente tem [interface própria do DSNative](scripts/installer/index.html). O Inno Setup roda em segundo plano para instalar os arquivos e preparar os drivers que faltarem.
-
-Há também uma [prévia alternativa com carrossel e progresso simulado](scripts/installer-concept/index.html).
-
-Na janela do DSNative, clique em **Adicionar controle**. O LED branco abaixo do touchpad pisca em um controle Bluetooth por vez. Aperte **X** no controle iluminado, dê um nome e clique em **Salvar perfil**. Use o perfil salvo para conectar o mesmo controle em sessões futuras. Os perfis são locais e identificam o controle pelo serial Bluetooth quando o Windows o fornece. Com o controle desligado, o app aguarda pelo perfil selecionado.
-
-## Janela de desenvolvimento
-
-No Windows 11 x64, com as dependências do build Windows, usbip-win2 e HidHide instalados, execute `py -3.13 -m dsnative app --worker-exe CAMINHO\DSNativeBench.exe`. O executável dedicado precisa ter um runtime Python isolado, acesso ao módulo DSNative e a dependência HID do projeto. O filtro limita o acesso ao executável dedicado.
-
-Emparelhe um DualSense padrão por Bluetooth e clique em **Conectar**. Com dois ou mais DualSense Bluetooth conectados, aperte **X** no controle que deseja usar. O filtro e o dispositivo USB virtual se referem ao controle escolhido. Quando o USB virtual estiver ativo, abra o jogo e mantenha sua saída de áudio habitual no Windows. O contador mostra pacotes Bluetooth com efeitos hápticos nativos transmitidos pela ponte. Ao desconectar ou fechar a janela, o DSNative aguarda a remoção do USB virtual e a restauração do filtro.
-
-A janela fixa de 1100 × 780 usa o layout da prévia HTML. A **Visão geral** mostra a atividade de háptica nativa. Em **Feedback háptico**, os comandos de vibração convencional aparecem em um gráfico separado. Os gráficos acompanham os últimos 60 segundos da sessão.
-
-Ao abrir, o app consulta as releases do DSNative no GitHub em segundo plano. Se houver um instalador mais novo, a barra mostra o número da versão e o link **Ver versão e baixar**, que abre a página oficial no navegador. O download é manual e o app funciona offline.
+Para explorar a interface com dados simulados em outro sistema, execute `python -m dsnative preview`. Os créditos do modelo 3D, dos descritores USB e das bibliotecas estão nos [avisos de terceiros](THIRD-PARTY-NOTICES.md).
 
 ## Bancada Windows 11 x64
 
