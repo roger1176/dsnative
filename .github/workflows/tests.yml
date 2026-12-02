@@ -74,3 +74,16 @@ jobs:
         run: |
           $setup = Start-Process ./dist/windows/DSNative-Setup-Windows-x64.exe -ArgumentList '--check-renderer' -PassThru
           if (!$setup.WaitForExit(50000) -or $setup.ExitCode -ne 0) { throw 'A interface do instalador não carregou.' }
+      - name: Capturar a janela do aplicativo empacotado
+        if: github.event_name == 'workflow_dispatch'
+        run: node scripts/Capture-WindowsDesktop.mjs ./dist/windows/DSNative/DSNative.exe ./dist/windows/dsnative-windows.png
+      - name: Guardar a distribuição testada e a captura
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dsnative-windows
+          if-no-files-found: error
+          path: |
+            dist/windows/DSNative-Setup-Windows-x64.exe
+            dist/windows/DSNative-Windows-x64.zip
+            dist/windows/dsnative-windows.png
