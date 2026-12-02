@@ -54,6 +54,8 @@ Emparelhe um DualSense padrão por Bluetooth e clique em **Conectar**. Com dois 
 
 A janela fixa de 1100 × 780 usa o layout da prévia HTML. A **Visão geral** mostra a atividade de háptica nativa. Em **Feedback háptico**, os comandos de vibração convencional aparecem em um gráfico separado. Os gráficos acompanham os últimos 60 segundos da sessão.
 
+Ao abrir, o app consulta as releases do DSNative no GitHub em segundo plano. Se houver um instalador mais novo, a barra mostra o número da versão. O aviso é informativo e o app funciona offline.
+
 ## Bancada Windows 11 x64
 
 Use Python 3.13 x64, emparelhe um DualSense padrão no Windows e instale a [release oficial assinada do usbip-win2](https://github.com/vadimgrn/usbip-win2/releases/tag/v.0.9.8.1). Confirme a origem e a assinatura do pacote pelo Windows antes de executar o instalador. A instalação oficial do driver é uma etapa administrativa separada da ponte.

@@ -1,7 +1,11 @@
+#ifndef AppVersion
+  #error "Run Build-Windows.ps1 to supply the DSNative version."
+#endif
+
 [Setup]
 AppId={{AC4AEC99-2E70-49E7-8662-984EB8F839E0}
 AppName=DSNative
-AppVersion=0.1.0
+AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\DSNative
 DefaultGroupName=DSNative
 OutputDir=..\dist\windows

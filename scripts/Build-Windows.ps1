@@ -50,8 +50,10 @@ Compress-Archive -Path $package -DestinationPath $zip -Force
 Get-FileHash -Path $zip -Algorithm SHA256
 
 if ($InnoCompiler) {
+    $version = & $python -c "import sys; from runpy import run_path; print(run_path(sys.argv[1])['__version__'])" (Join-Path $root 'dsnative/__init__.py')
+    if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Versao DSNative invalida.' }
     Invoke-Checked (Resolve-Path -LiteralPath $InnoCompiler).Path @(
-        '/Q', (Join-Path $PSScriptRoot 'DSNative.iss')
+        '/Q', "/DAppVersion=$version", (Join-Path $PSScriptRoot 'DSNative.iss')
     )
     Get-FileHash -Path (Join-Path $dist 'DSNative-Setup-Windows-x64.exe') -Algorithm SHA256
 }

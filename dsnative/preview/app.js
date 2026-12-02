@@ -4,6 +4,7 @@ const content = document.querySelector("#content");
 const navigation = document.querySelector("#navigation");
 const theme = document.querySelector("#theme");
 const announcement = document.querySelector("#announcement");
+const updateNotice = document.querySelector("#update-notice");
 const stage = document.querySelector("#light-stage");
 const charts = window.DSNativeCharts;
 const model = new window.DSNativeControllerPreview(
@@ -132,7 +133,9 @@ const sections = {
     <div class="panel-stack">${chart.usb()}</div>
     <section class="panel panel-stack"><h2>${escape(state.title)}</h2><p>${escape(state.detail)}</p></section>`,
   configuracoes: () => `<section class="panel"><div class="panel-head"><div><h2>Aparência</h2>
-    <p>Escolha o tema da interface.</p></div>${button("theme", "Alternar tema", false, true)}</div></section>`,
+    <p>Escolha o tema da interface.</p></div>${button("theme", "Alternar tema", false, true)}</div></section>
+    <section class="panel panel-stack"><div class="panel-head"><h2>Versão instalada</h2>
+    <strong>${escape(state.installed_version ? `v${state.installed_version}` : "—")}</strong></div></section>`,
   sobre: () => `<section class="panel"><h2>DSNative</h2><p>DualSense Bluetooth com HID e USB Audio virtual no Windows 11 x64.</p>
     <p>Perfis e diagnósticos da sessão ficam neste computador.</p></section>`,
 };
@@ -157,7 +160,8 @@ function refreshModel(route) {
 function render(force = false) {
   const route = page();
   const key = JSON.stringify([route, state.phase, state.title, state.detail, state.battery, state.charging, state.busy,
-    state.adding, state.stopping, state.profiles, state.selected, state.can_save, state.notice, state.position, state.total]);
+    state.adding, state.stopping, state.profiles, state.selected, state.can_save, state.notice, state.position, state.total,
+    state.installed_version]);
   if (force || viewKey !== key) {
     const focused = document.activeElement;
     const id = focused?.id;
@@ -176,6 +180,11 @@ function render(force = false) {
   }
   document.querySelector("#light-label").textContent = state.title;
   document.querySelector("#light-chip").style.setProperty("--led", isReady() ? "var(--good)" : "var(--edge)");
+  const update = state.update_available ? `Nova versão disponível · v${state.update_available}` : "";
+  if (updateNotice.textContent !== update) {
+    updateNotice.hidden = !update;
+    updateNotice.textContent = update;
+  }
   refreshModel(route);
   charts.paint(content, monitor, isReady());
 }

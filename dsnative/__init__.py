@@ -1,1 +1,3 @@
-"""DSNative prototype."""
+"""DSNative."""
+
+__version__ = "0.1.0"

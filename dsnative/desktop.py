@@ -10,8 +10,10 @@ import sys
 from threading import Lock, Thread
 from time import monotonic, sleep
 
+from . import __version__
 from .profiles import load_profiles, save_profile
 from .session_status import Phase, Status
+from .updates import check_for_update
 
 
 COPY = {
@@ -100,6 +102,7 @@ class DesktopSession:
         self._close_pending = False
         self._selected = None
         self._notice = ""
+        self._update_available = None
         self._profiles = {}
         self._status = Status(Phase.STOPPED)
         self._revision = 0
@@ -149,7 +152,13 @@ class DesktopSession:
             "selected": self._selected, "can_save": status.controller_id is not None
                 and status.phase in (Phase.READY, Phase.CONFIRMED),
             "active_name": name, "notice": self._notice,
+            "installed_version": __version__, "update_available": self._update_available,
         }
+
+    def _look_for_update(self):
+        version = check_for_update()
+        with self._lock:
+            self._update_available = version
 
     def snapshot(self):
         with self._lock:
@@ -263,6 +272,8 @@ def open_desktop(worker_exe, check_renderer=False):
     )
     session._window = window
     window.events.closing += lambda: session._close(window)
+    if not check_renderer:
+        Thread(target=session._look_for_update, daemon=True).start()
     failures = []
 
     def verify_window():

@@ -89,6 +89,16 @@ class SupervisorTests(unittest.IsolatedAsyncioTestCase):
 
 
 class DesktopSessionTests(unittest.TestCase):
+    def test_update_notice_does_not_change_the_connection_state(self):
+        with TemporaryDirectory() as directory:
+            session = DesktopSession(None, Path(directory) / "profiles.json")
+            self.assertIsNone(session.snapshot()["update_available"])
+            with patch("dsnative.desktop.check_for_update", return_value="0.2.0"):
+                session._look_for_update()
+            snapshot = session.snapshot()
+            self.assertEqual(snapshot["update_available"], "0.2.0")
+            self.assertEqual(snapshot["phase"], "stopped")
+
     def test_live_connection_metrics_remain_distinct_and_stop_waits_for_exit(self):
         with TemporaryDirectory() as directory:
             worker = Mock(events=SimpleQueue())
