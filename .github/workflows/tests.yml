@@ -68,5 +68,9 @@ jobs:
         with:
           python-version: '3.13'
           architecture: x64
-      - run: ./scripts/Build-Windows.ps1 -PythonExecutable (Get-Command python.exe).Source
+      - run: ./scripts/Test-WindowsSetup.ps1 -BuildOnly
       - run: ./dist/windows/DSNative/DSNativeBridge.exe app --check-renderer
+      - name: Verificar a interface do instalador
+        run: |
+          $setup = Start-Process ./dist/windows/DSNative-Setup-Windows-x64.exe -ArgumentList '--check-renderer' -PassThru
+          if (!$setup.WaitForExit(50000) -or $setup.ExitCode -ne 0) { throw 'A interface do instalador não carregou.' }

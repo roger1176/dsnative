@@ -1,0 +1,46 @@
+body.setup-window {
+  grid-template-columns: minmax(0, 1fr);
+  height: 100vh;
+  min-height: 0;
+  overflow: hidden;
+}
+.window-caption { gap: 9px; }
+.setup-main {
+  display: grid;
+  grid-template-columns: minmax(215px, 33%) minmax(0, 1fr);
+  min-height: 0;
+}
+.setup-art {
+  display: grid;
+  overflow: hidden;
+  background: #0e192b;
+  border-right: 1px solid var(--edge);
+}
+.setup-art img { width: 100%; height: 100%; object-fit: contain; }
+.setup-content {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: clamp(28px, 5.5vw, 60px);
+}
+.setup-content h1 { margin-bottom: 13px; }
+#setup-detail { color: var(--muted); max-width: 44ch; }
+.install-preview { margin-top: 28px; }
+.install-preview p { color: var(--muted); font-size: 13px; margin: 14px 0; max-width: 47ch; }
+.install-destination {
+  display: grid;
+  gap: 5px;
+  padding: 13px 15px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.install-destination span { color: var(--muted); font-size: 12px; }
+.install-destination code { font-size: 12px; color: var(--text); overflow-wrap: anywhere; }
+.setup-progress { width: 100%; height: 8px; margin-top: 23px; accent-color: #75b2ff; }
+.setup-log { margin-top: 19px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.setup-footer { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin-top: 30px; }
+.setup-version { margin-right: auto; color: var(--muted); font-size: 13px; }
+.setup-primary { min-width: 110px; padding-inline: 18px; }
+[hidden] { display: none !important; }

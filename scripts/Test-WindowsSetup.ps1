@@ -1,6 +1,6 @@
-# Run on a disposable Windows x64 VM without DSNative or its drivers.
+# Compile the installer. Run without BuildOnly on a disposable Windows VM.
 [CmdletBinding()]
-param()
+param([switch]$BuildOnly)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -25,8 +25,8 @@ function Invoke-Installer {
     return $process.ExitCode
 }
 
-if (($services | Where-Object { Test-Path $_ }) -or
-    (Test-Path $usbip) -or (Test-Path $hidhide)) {
+if (!$BuildOnly -and (($services | Where-Object { Test-Path $_ }) -or
+    (Test-Path $usbip) -or (Test-Path $hidhide))) {
     throw 'The clean setup test requires a VM without the DSNative drivers.'
 }
 New-Item -ItemType Directory -Path $work | Out-Null
@@ -43,6 +43,9 @@ if ($compilerExit -ne 0) { throw "Inno Setup installation failed ($compilerExit)
 & (Join-Path $PSScriptRoot 'Build-Windows.ps1') -PythonExecutable (Get-Command python.exe).Source -InnoCompiler (Join-Path $compiler 'ISCC.exe')
 
 $setup = Join-Path $root 'dist/windows/DSNative-Setup-Windows-x64.exe'
+if (!(Test-Path $setup)) { throw 'The DSNative installer was not generated.' }
+if ($BuildOnly) { return }
+
 $bridge = Join-Path $target 'DSNativeBridge.exe'
 foreach ($attempt in 1, 2) {
     $log = Join-Path $work "setup-$attempt.log"

@@ -1,0 +1,74 @@
+"use strict";
+
+const title = document.querySelector("#setup-title");
+const detail = document.querySelector("#setup-detail");
+const destination = document.querySelector("#destination");
+const primary = document.querySelector("#primary");
+const cancel = document.querySelector("#cancel");
+const minimize = document.querySelector("#minimize");
+const close = document.querySelector("#close");
+const progress = document.querySelector("#progress");
+const preview = document.querySelector("#install-preview");
+const statusText = document.querySelector("#setup-status");
+const log = document.querySelector("#setup-log");
+const version = document.querySelector("#version");
+const screen = {
+  ready: ["Instalar DSNative", "Use seu DualSense por Bluetooth com USB virtual e háptica nativa em jogos compatíveis.", "Instalar"],
+  installing: ["Instalando o DSNative", "A instalação pode levar alguns minutos. Autorize os drivers se o Windows solicitar.", "Instalando…"],
+  installed: ["DSNative instalado", "Abra o app, conecte seu DualSense por Bluetooth e comece a jogar.", "Abrir DSNative"],
+  restart: ["Instalação concluída", "Reinicie o Windows para finalizar a instalação dos drivers antes de abrir o DSNative.", "Concluir"],
+  error: ["Não foi possível instalar", "Confira a conexão e a autorização dos drivers. Você pode tentar novamente.", "Tentar novamente"],
+};
+let api;
+let currentPhase;
+let poll;
+
+function show(state) {
+  const [heading, description, action] = screen[state.phase];
+  title.textContent = heading;
+  detail.textContent = description;
+  primary.textContent = action;
+  destination.textContent = state.destination;
+  version.textContent = `v${state.version}`;
+  preview.hidden = state.phase !== "ready";
+  progress.hidden = state.phase !== "installing";
+  log.hidden = !state.error;
+  log.textContent = state.error;
+  primary.disabled = state.phase === "installing";
+  cancel.disabled = primary.disabled;
+  close.disabled = primary.disabled;
+  cancel.textContent = state.phase === "installed" || state.phase === "restart" ? "Fechar" : "Cancelar";
+  if (currentPhase !== state.phase) {
+    statusText.textContent = heading;
+    currentPhase = state.phase;
+  }
+}
+
+async function refresh() {
+  try {
+    show(await api.snapshot());
+  } catch {
+    clearInterval(poll);
+    detail.textContent = "A janela perdeu a comunicação com o instalador.";
+  }
+}
+
+primary.addEventListener("click", async () => {
+  if (!api || primary.disabled) return;
+  if (currentPhase === "restart") {
+    api.close();
+  } else if (currentPhase === "installed") {
+    show(await api.launch());
+  } else {
+    primary.disabled = true;
+    show(await api.install());
+  }
+});
+for (const control of [cancel, close]) control.addEventListener("click", () => api?.close());
+minimize.addEventListener("click", () => api?.minimize());
+window.addEventListener("pywebviewready", () => {
+  api = window.pywebview.api;
+  minimize.disabled = false;
+  refresh();
+  poll = setInterval(refresh, 400);
+});

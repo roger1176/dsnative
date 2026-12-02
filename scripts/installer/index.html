@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Instalar DSNative</title>
+  <link rel="stylesheet" href="../../dsnative/preview/preview.css">
+  <link rel="stylesheet" href="setup.css">
+  <script src="setup.js" defer></script>
+</head>
+<body class="setup-window">
+  <header class="window-bar" aria-label="Barra da janela">
+    <div class="window-caption pywebview-drag-region"><img src="badge.png" alt="" width="23" height="23"> DSNative</div>
+    <button type="button" class="window-control" aria-label="Minimizar" id="minimize" disabled>−</button>
+    <button type="button" class="window-control window-close" aria-label="Fechar" id="close" disabled>×</button>
+  </header>
+  <main class="setup-main">
+    <aside class="setup-art" aria-hidden="true">
+      <img src="wizard.png" alt="" width="492" height="942">
+    </aside>
+    <section class="setup-content" aria-labelledby="setup-title">
+      <h1 id="setup-title">Instalar DSNative</h1>
+      <p id="setup-detail">Use seu DualSense por Bluetooth com USB virtual e háptica nativa em jogos compatíveis.</p>
+
+      <div class="install-preview" id="install-preview">
+        <div class="install-destination"><span>Local de instalação</span><code id="destination">%LOCALAPPDATA%\Programs\DSNative</code></div>
+        <p>O instalador verifica o usbip-win2 e o HidHide. Se faltar algum driver, o Windows vai pedir sua autorização.</p>
+      </div>
+      <progress id="progress" class="setup-progress" aria-label="Instalação em andamento" hidden></progress>
+      <p id="setup-log" class="setup-log" hidden></p>
+      <p id="setup-status" class="sr-only" role="status"></p>
+
+      <footer class="setup-footer">
+        <span id="version" class="setup-version"></span>
+        <button class="quiet-button" id="cancel" type="button" disabled>Cancelar</button>
+        <button class="primary-button setup-primary" id="primary" type="button" disabled>Instalar</button>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

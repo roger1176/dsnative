@@ -44,6 +44,8 @@ Em uma máquina de build Windows x64 com Python 3.13, execute `powershell -File 
 
 Passe `-InnoCompiler CAMINHO\ISCC.exe` ao script para gerar também `DSNative-Setup-Windows-x64.exe`. O instalador de teste instala o app para o usuário atual e adiciona o atalho ao menu Iniciar. Quando falta algum driver, o setup baixa a versão oficial, confere o SHA-256 e pede a autorização do Windows para instalá-la. Se o Windows pedir para reiniciar, faça isso antes de usar o app. A remoção do app preserva os drivers compartilhados e os perfis locais. [Inno Setup](https://jrsoftware.org/inno-setup)
 
+O assistente tem [interface própria do DSNative](scripts/installer/index.html). O Inno Setup roda em segundo plano para instalar os arquivos e preparar os drivers que faltarem.
+
 Na janela do DSNative, clique em **Adicionar controle**. O LED branco abaixo do touchpad pisca em um controle Bluetooth por vez. Aperte **X** no controle iluminado, dê um nome e clique em **Salvar perfil**. Use o perfil salvo para conectar o mesmo controle em sessões futuras. Os perfis são locais e identificam o controle pelo serial Bluetooth quando o Windows o fornece. Com o controle desligado, o app aguarda pelo perfil selecionado.
 
 ## Janela de desenvolvimento

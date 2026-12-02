@@ -16,7 +16,7 @@ modules = PYZ(app.pure)
 
 desktop = EXE(
     modules, app.scripts, exclude_binaries=True,
-    name="DSNative", console=False, upx=False,
+    name="DSNative", console=False, upx=False, icon=str(scripts / "installer" / "dsnative.ico"),
 )
 bridge = EXE(
     modules, app.scripts, exclude_binaries=True,

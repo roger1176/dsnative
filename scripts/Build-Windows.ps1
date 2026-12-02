@@ -55,5 +55,10 @@ if ($InnoCompiler) {
     Invoke-Checked (Resolve-Path -LiteralPath $InnoCompiler).Path @(
         '/Q', "/DAppVersion=$version", (Join-Path $PSScriptRoot 'DSNative.iss')
     )
+    Invoke-Checked $python @(
+        '-m', 'PyInstaller', '--clean', '--noconfirm', '--log-level', 'ERROR',
+        '--distpath', $dist, '--workpath', (Join-Path $work 'freeze-setup'),
+        (Join-Path $PSScriptRoot 'DSNativeSetup.spec')
+    )
     Get-FileHash -Path (Join-Path $dist 'DSNative-Setup-Windows-x64.exe') -Algorithm SHA256
 }
