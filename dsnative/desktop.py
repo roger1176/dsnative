@@ -1,14 +1,19 @@
 """Windows desktop window and its bridge subprocess."""
 
+import ctypes
 from dataclasses import dataclass
+import math
+import os
 from pathlib import Path
 from queue import Empty, SimpleQueue
 import subprocess
 import sys
 from threading import Thread
+from time import monotonic
 import tkinter as tk
 from tkinter import ttk
 
+from .profiles import load_profiles, save_profile
 from .session_status import Phase, Status
 
 
@@ -21,6 +26,11 @@ GREEN = "#70e3a9"
 WARN = "#ffc28c"
 COPY = {
     Phase.WAITING: ("Aguardando DualSense", "Ligue o controle e conecte-o ao Windows por Bluetooth."),
+    Phase.SELECTING: ("Escolha o controle", "Aperte X no DualSense que você quer usar. Os outros continuam conectados ao Windows."),
+    Phase.WAITING_PROFILE: ("Aguardando o controle salvo", "Ligue o DualSense deste perfil ou cancele para escolher outro."),
+    Phase.SEARCHING: ("Procurando controles", "Ligue um DualSense e conecte-o por Bluetooth no Windows."),
+    Phase.BLINKING: ("Aperte X no controle", "Aperte X no DualSense com o LED branco piscando abaixo do touchpad."),
+    Phase.CONFIRMED: ("Controle confirmado", "Dê um nome ao DualSense e clique em Salvar perfil."),
     Phase.FILTERING: ("Preparando controle", "Verificando o acesso ao DualSense."),
     Phase.RECONNECT: ("Reconecte o controle", "Desligue e ligue o DualSense para aplicar o filtro."),
     Phase.ATTACHING: ("Conectando", "O Windows está preparando o dispositivo USB virtual."),
@@ -36,6 +46,13 @@ COPY = {
 @dataclass(frozen=True)
 class Exited:
     code: int
+
+
+def animations_enabled():
+    if sys.platform != "win32":
+        return False
+    setting = ctypes.c_int()
+    return bool(ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(setting), 0) and setting.value)
 
 
 def worker_command(executable):
@@ -87,17 +104,24 @@ class WorkerProcess:
 
 
 class DesktopWindow:
-    def __init__(self, root, worker_exe):
+    def __init__(self, root, worker_exe, profiles_path=None):
         self.root = root
         self.worker_exe = worker_exe
+        self.profiles_path = profiles_path or Path(os.environ["LOCALAPPDATA"]) / "DSNative" / "profiles.json"
+        self.profiles = {}
+        self.controller_id = None
         self.worker = None
         self.stopping = False
         self.closing = False
         self.failed = False
+        self.adding = False
+        self.phase = Phase.STOPPED
+        self.phase_started = monotonic()
+        self.motion = animations_enabled()
         root.title("DSNative")
         root.configure(bg=BG)
-        root.geometry("780x500")
-        root.minsize(650, 455)
+        root.geometry("780x580")
+        root.minsize(650, 535)
 
         style = ttk.Style(root)
         style.theme_use("clam")
@@ -123,6 +147,8 @@ class DesktopWindow:
         self.description.pack(anchor="w", pady=(7, 14))
         self.action = ttk.Button(area, text="Conectar", command=self.toggle, style="Action.TButton")
         self.action.pack(anchor="w")
+        self.step = self.label(area, "", 10, color=BLUE, bg=CARD)
+        self.step.pack(anchor="w", pady=(6, 0))
 
         image_path = Path(__file__).with_name("preview") / "dualsense.png"
         try:
@@ -130,7 +156,16 @@ class DesktopWindow:
         except tk.TclError:
             self.art = None
         if self.art is not None:
-            tk.Label(card, image=self.art, bg=CARD, borderwidth=0).grid(row=0, column=1, padx=(8, 0))
+            width = self.art.width() + 18
+            height = self.art.height() + 24
+            self.visual = tk.Canvas(card, width=width, height=height, bg=CARD, highlightthickness=0)
+            self.visual.grid(row=0, column=1, padx=(8, 0))
+            self.visual.create_image(width / 2, self.art.height() / 2 + 1, image=self.art)
+            self.dots = [
+                self.visual.create_oval(width / 2 + x - 3, height - 17, width / 2 + x + 3, height - 11,
+                                        outline="", state="hidden")
+                for x in (-11, 0, 11)
+            ]
 
         metrics = tk.Frame(shell, bg=BG)
         metrics.pack(fill="x", pady=(14, 0))
@@ -141,10 +176,32 @@ class DesktopWindow:
         self.haptics = self.metric(metrics, 2, "Háptica nativa")
         self.label(shell, "Os efeitos hápticos nativos dependem do jogo.", 10, color=MUTED).pack(
             anchor="w", pady=(9, 0))
+
+        profiles = tk.Frame(shell, bg=BG)
+        profiles.pack(fill="x", pady=(12, 0))
+        self.label(profiles, "Perfil do controle", 10, color=MUTED).grid(row=0, column=0, sticky="w")
+        self.profile_choice = ttk.Combobox(profiles, state="readonly", width=26)
+        self.profile_choice.grid(row=1, column=0, sticky="ew", padx=(0, 8))
+        self.label(profiles, "Nome do controle conectado", 10, color=MUTED).grid(row=0, column=1, sticky="w")
+        self.profile_name = ttk.Entry(profiles, state="disabled", width=23)
+        self.profile_name.grid(row=1, column=1, sticky="ew", padx=(0, 8))
+        self.save_button = ttk.Button(profiles, text="Salvar perfil", command=self.save_active_profile, state="disabled")
+        self.save_button.grid(row=1, column=2, sticky="w")
+        self.add_button = ttk.Button(profiles, text="Adicionar controle", command=lambda: self.start(adding=True))
+        self.add_button.grid(row=1, column=3, sticky="w", padx=(8, 0))
+        self.profile_status = self.label(profiles, "", 10, color=MUTED, wrap=570)
+        self.profile_status.grid(row=2, column=0, columnspan=4, sticky="w", pady=(5, 0))
+        try:
+            self.profiles = load_profiles(self.profiles_path)
+        except (OSError, ValueError) as error:
+            self.profile_status.configure(text=str(error))
+        self.load_profile_options()
         self.update_status(Status(Phase.STOPPED))
         self.action.focus_set()
         root.protocol("WM_DELETE_WINDOW", self.close)
         root.after(80, self.poll)
+        if self.art is not None:
+            self.animate()
 
     @staticmethod
     def label(parent, text, size, *, color=INK, bold=False, bg=BG, wrap=0):
@@ -160,10 +217,19 @@ class DesktopWindow:
         return value
 
     def update_status(self, status):
+        if status.phase != self.phase or status.phase == Phase.BLINKING:
+            self.phase = status.phase
+            self.phase_started = monotonic()
         title, description = COPY[status.phase]
-        accent = GREEN if status.phase == Phase.READY else WARN if status.phase == Phase.ERROR else INK
+        accent = GREEN if status.phase in (Phase.READY, Phase.CONFIRMED) else WARN if status.phase == Phase.ERROR else INK
         self.title.configure(text=title, fg=accent)
         self.description.configure(text=status.detail or description)
+        step = {
+            Phase.SEARCHING: "Procurar",
+            Phase.BLINKING: f"Identificar · controle {status.position} de {status.total}",
+            Phase.CONFIRMED: "Salvar perfil",
+        }.get(status.phase, "")
+        self.step.configure(text=step)
         charge = " · carregando" if status.charging else ""
         self.battery.configure(text="—" if status.battery is None else f"{status.battery}%{charge}")
         self.usb.configure(text="Ativo" if status.phase == Phase.READY
@@ -173,25 +239,93 @@ class DesktopWindow:
             packets = f"{status.haptics:,}".replace(",", ".")
             haptics = f"{packets} pacotes" if status.haptics else "Aguardando sinal"
         self.haptics.configure(text=haptics)
+        identity = status.controller_id if status.phase in (Phase.READY, Phase.CONFIRMED) else None
+        if identity != self.controller_id:
+            self.controller_id = identity
+            self.profile_name.state(["!disabled"])
+            self.profile_name.delete(0, tk.END)
+            if identity is None:
+                self.profile_name.state(["disabled"])
+                self.save_button.state(["disabled"])
+            else:
+                self.profile_name.insert(0, self.profiles.get(identity, ""))
+                self.save_button.state(["!disabled"])
+                if status.phase == Phase.CONFIRMED:
+                    self.profile_name.focus_set()
+
+    def animate(self):
+        colors = (BLUE, BLUE, BLUE)
+        phase = self.phase
+        elapsed = monotonic() - self.phase_started
+        if phase == Phase.CONFIRMED:
+            colors = (GREEN, GREEN, GREEN)
+        elif self.motion and phase in (Phase.SEARCHING, Phase.BLINKING):
+            cycle = .65 if phase == Phase.BLINKING else .9
+            colors = []
+            for index in range(3):
+                intensity = (1 + math.cos(math.pi * elapsed / cycle - index * .25)) / 2
+                colors.append(f"#{int(37 + 80 * intensity):02x}{int(59 + 126 * intensity):02x}{int(92 + 163 * intensity):02x}")
+        visible = phase in (Phase.SEARCHING, Phase.BLINKING, Phase.CONFIRMED)
+        for dot, color in zip(self.dots, colors):
+            self.visual.itemconfigure(dot, fill=color, state="normal" if visible else "hidden")
+        self.root.after(80, self.animate)
+
+    def load_profile_options(self, selected=None):
+        self.profile_ids = [None, *sorted(self.profiles, key=lambda key: self.profiles[key].casefold())]
+        self.profile_choice.configure(values=("Escolher ao conectar", *(self.profiles[key] for key in self.profile_ids[1:])))
+        self.profile_choice.current(self.profile_ids.index(selected))
+
+    def save_active_profile(self):
+        try:
+            self.profiles = save_profile(self.profiles_path, self.controller_id, self.profile_name.get())
+        except (OSError, ValueError) as error:
+            self.profile_status.configure(text=str(error))
+            return
+        name = self.profiles[self.controller_id]
+        self.profile_name.delete(0, tk.END)
+        self.profile_name.insert(0, name)
+        self.load_profile_options(self.controller_id)
+        self.profile_status.configure(text=f"Perfil salvo: {name}")
+        if self.phase == Phase.CONFIRMED:
+            self.update_status(Status(Phase.STOPPED))
 
     def toggle(self):
         if self.worker is not None:
             self.stop()
             return
+        self.start()
+
+    def start(self, adding=False):
+        if self.worker is not None:
+            return
         self.failed = False
+        index = self.profile_choice.current()
+        profile = self.profile_ids[index] if index >= 0 else None
         try:
-            self.worker = WorkerProcess(worker_command(self.worker_exe))
+            command = worker_command(self.worker_exe)
+            if adding:
+                command.append("--add-controller")
+                for known in self.profiles:
+                    command.extend(["--known-controller", known])
+            elif profile is not None:
+                command.extend(["--profile", profile])
+            self.worker = WorkerProcess(command)
         except OSError as error:
             self.update_status(Status(Phase.ERROR, detail=str(error)))
             return
-        self.action.configure(text="Desconectar")
-        self.update_status(Status(Phase.WAITING))
+        self.action.configure(text="Cancelar")
+        self.adding = adding
+        self.add_button.state(["disabled"])
+        self.profile_choice.configure(state="disabled")
+        initial = Phase.SEARCHING if adding else Phase.WAITING_PROFILE if profile else Phase.WAITING
+        self.update_status(Status(initial))
 
     def stop(self):
         if not self.stopping:
             self.stopping = True
             self.action.state(["disabled"])
-            self.update_status(Status(Phase.STOPPING))
+            detail = "Encerrando a identificação e apagando o LED." if self.adding else ""
+            self.update_status(Status(Phase.STOPPING, detail=detail))
             self.worker.stop()
 
     def close(self):
@@ -213,11 +347,14 @@ class DesktopWindow:
                     self.stopping = False
                     self.action.configure(text="Conectar")
                     self.action.state(["!disabled"])
+                    self.add_button.state(["!disabled"])
+                    self.profile_choice.configure(state="readonly")
                     if event.code and not self.failed:
                         self.failed = True
                         self.update_status(Status(Phase.ERROR, detail="A ponte encerrou inesperadamente."))
-                    elif not self.failed:
+                    elif not self.failed and self.phase != Phase.CONFIRMED:
                         self.update_status(Status(Phase.STOPPED))
+                    self.adding = False
                     if self.closing and not self.failed:
                         self.root.destroy()
                         return
@@ -225,8 +362,12 @@ class DesktopWindow:
                     break
                 if event.phase == Phase.ERROR:
                     self.failed = True
+                if self.adding and event.phase == Phase.STOPPED:
+                    continue
                 if not self.stopping or event.phase == Phase.ERROR:
                     self.update_status(event)
+                    if event.phase == Phase.READY:
+                        self.action.configure(text="Desconectar")
         self.root.after(80, self.poll)
 
 

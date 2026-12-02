@@ -18,6 +18,8 @@
 - O primeiro uso é testado com pessoas em uma instalação limpa. A navegação por teclado, a leitura dos estados e as instruções de recuperação são verificadas antes da distribuição. Depois de instalado, o DSNative funciona offline e dispensa cadastro e assinatura.
 - A matriz de teste registra instalações limpas em PCs Intel e AMD, diferentes adaptadores Bluetooth e as versões do Windows qualificadas. Windows ARM64 e DualSense Edge entram como alvos separados após validação.
 
+O pacote portátil e o instalador de teste Windows x64 incluem o runtime. A janela cadastra um DualSense por vez, pisca o LED branco, confirma pelo botão **X** e salva o perfil local. A emulação de dois controles ao mesmo tempo e a homologação do instalador continuam nas fases 3 e 5.
+
 ## Protocolo de bancada
 
 1. Registrar build do Windows, estado de segurança, versão assinada do driver, firmware e adaptador BT. Usar um DualSense padrão e um título com suporte nativo conhecido em USB.

@@ -14,11 +14,12 @@ window.DSNativeControllerPreview = class {
     this.loading = false;
     this.requested = [null, 0];
     this.lights = [];
+    this.playerLights = [];
     this.button.addEventListener("click", () => this.turn());
   }
 
-  show(color, pulses) {
-    this.requested = [color, pulses];
+  show(color, pulses, player = false) {
+    this.requested = [color, pulses, player];
     if (!this.group) {
       if (!this.loading) {
         this.loading = true;
@@ -37,7 +38,7 @@ window.DSNativeControllerPreview = class {
       return;
     }
     if (pulses) this.setBack(false);
-    this.animate(color, pulses);
+    this.animate(color, pulses, player);
   }
 
   async load() {
@@ -97,6 +98,10 @@ window.DSNativeControllerPreview = class {
           material.toneMapped = false;
           this.lights.push(material);
         }
+        if (object.name.startsWith("lights__player-indicator")) {
+          material.toneMapped = false;
+          this.playerLights.push(material);
+        }
         if (["VRayMtl55", "front_body", "VRayMtl33", "front_body.001", "front_body.002"].includes(material.name)) {
           material.metalness = .025;
           material.roughness = .52;
@@ -124,38 +129,40 @@ window.DSNativeControllerPreview = class {
   turn() {
     if (!this.group) return;
     this.setBack(!this.back);
-    this.animate(this.requested[0], 0);
+    this.animate(this.requested[0], 0, this.requested[2]);
   }
 
-  animate(color, pulses) {
+  animate(color, pulses, player = false) {
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     const target = this.back ? Math.PI + .22 : pulses ? .48 : -.28;
     if (this.reduced.matches) {
       this.rotation = this.back ? Math.PI : 0;
-      this.draw(color, 1);
+      this.draw(color, 1, player);
       this.frame = null;
       return;
     }
 
     const initial = this.rotation;
     const started = performance.now();
-    const duration = pulses === 2 ? 1200 : 700;
+    const duration = player && pulses ? 650 * pulses : pulses === 2 ? 1200 : 700;
     const step = time => {
       const progress = Math.min(1, (time - started) / duration);
       this.rotation = initial + (target - initial) * (1 - (1 - progress) ** 3);
       const light = pulses ? .22 + .78 * Math.sin(Math.PI * progress * pulses) ** 4 : 1;
-      this.draw(color, light);
+      this.draw(color, light, player);
       this.frame = progress < 1 ? requestAnimationFrame(step) : null;
     };
     this.frame = requestAnimationFrame(step);
   }
 
-  draw(color, light) {
+  draw(color, light, player) {
     this.group.rotation.set(.1, this.rotation, -.035);
-    for (const material of this.lights) {
-      material.color.set(color || "#181c26").multiplyScalar(color ? .44 : 1);
-      material.emissive.set(color || "#000000");
-      material.emissiveIntensity = color ? light * 1.65 : 0;
+    for (const [materials, activeColor] of [[this.lights, player ? null : color], [this.playerLights, player ? color : null]]) {
+      for (const material of materials) {
+        material.color.set(activeColor || "#181c26").multiplyScalar(activeColor ? .44 : 1);
+        material.emissive.set(activeColor || "#000000");
+        material.emissiveIntensity = activeColor ? light * 1.65 : 0;
+      }
     }
     this.renderer.render(this.scene, this.camera);
   }

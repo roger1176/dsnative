@@ -4,9 +4,16 @@ from dataclasses import asdict, dataclass
 from enum import StrEnum
 import json
 
+from .profiles import valid_controller_id
+
 
 class Phase(StrEnum):
     WAITING = "waiting"
+    SELECTING = "selecting"
+    WAITING_PROFILE = "waiting_profile"
+    SEARCHING = "searching"
+    BLINKING = "blinking"
+    CONFIRMED = "confirmed"
     FILTERING = "filtering"
     RECONNECT = "reconnect"
     ATTACHING = "attaching"
@@ -25,6 +32,9 @@ class Status:
     charging: bool = False
     haptics: int = 0
     detail: str = ""
+    controller_id: str | None = None
+    position: int = 0
+    total: int = 0
 
     def encode(self):
         return json.dumps(asdict(self), ensure_ascii=True)
@@ -39,10 +49,15 @@ class Status:
         haptics = record.get("haptics", 0)
         charging = record.get("charging", False)
         detail = record.get("detail", "")
+        controller_id = record.get("controller_id")
+        position = record.get("position", 0)
+        total = record.get("total", 0)
         if not (
             (battery is None or type(battery) is int and 0 <= battery <= 100)
             and type(haptics) is int and haptics >= 0
             and type(charging) is bool and isinstance(detail, str)
+            and (controller_id is None or valid_controller_id(controller_id))
+            and type(position) is int and type(total) is int and 0 <= position <= total
         ):
             raise ValueError("Invalid status values")
-        return cls(phase, battery, charging, haptics, detail)
+        return cls(phase, battery, charging, haptics, detail, controller_id, position, total)

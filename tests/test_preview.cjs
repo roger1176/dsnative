@@ -40,6 +40,7 @@ function simulate() {
     clearTimeout() { timerCallback = null; },
   });
   const content = document.querySelector("#content");
+  content.querySelector = selector => document.querySelector(selector);
   return {
     html: () => content.innerHTML,
     nav: () => document.querySelector("#navigation").innerHTML,
@@ -50,6 +51,7 @@ function simulate() {
     change: (id, value, checked) => content.listeners.change({ target: { id, value, checked } }),
     use: action => content.listeners.click({ target: { closest: () => ({ dataset: { action } }) } }),
     color: value => content.listeners.input({ target: { id: "light-color", value } }),
+    controllerName: value => { document.querySelector("#controller-name").value = value; },
     light: () => document.querySelector("#light-title").textContent,
     drawn: () => draws.at(-1),
     visible: () => !document.querySelector("#light-stage").hidden,
@@ -57,6 +59,27 @@ function simulate() {
     theme: () => document.documentElement.dataset.theme,
   };
 }
+
+test("controller enrollment flashes one candidate at a time and saves the confirmed name safely", () => {
+  const app = simulate();
+  app.open("controles");
+  app.use("add-controller");
+  assert.match(app.html(), /Procurando DualSense Bluetooth/);
+  app.expire();
+  assert.match(app.html(), /Controle 1 de 2/);
+  app.expire();
+  assert.match(app.html(), /Controle 2 de 2/);
+  app.use("confirm-controller");
+  assert.match(app.html(), /Controle confirmado/);
+  app.controllerName("<Sala>");
+  app.use("save-controller");
+  assert.match(app.html(), /<li>&lt;Sala&gt;<\/li>/);
+  app.use("add-controller");
+  app.expire();
+  assert.match(app.html(), /Controle 1 de 1/);
+  app.use("cancel-controller");
+  assert.match(app.html(), /<li>&lt;Sala&gt;<\/li>/);
+});
 
 test("all nine navigation entries render their own view", () => {
   const app = simulate();

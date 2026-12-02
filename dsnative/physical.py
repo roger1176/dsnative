@@ -2,8 +2,12 @@
 
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, closing
 from dataclasses import dataclass
+from hashlib import sha256
 import logging
+import re
+from time import monotonic
 
 from .reports import BT_HID_SIZE, FEATURE_LENGTHS, PID, VID, battery, bt_output, rumble_v2, usb_feature, usb_input
 
@@ -17,6 +21,14 @@ LOG = logging.getLogger(__name__)
 class Controller:
     path: bytes
     transport: int
+    serial: str = ""
+
+    @property
+    def identity(self):
+        serial = self.serial.lower()
+        if re.fullmatch(r"[a-f0-9]{12}", serial) and serial != "000000000000":
+            return sha256(b"dualsense:bt:serial:" + serial.encode("ascii")).hexdigest()
+        return sha256(b"dualsense:bt:path:" + self.path.lower()).hexdigest()
 
 
 def enumerate_pads(hid):
@@ -29,8 +41,83 @@ def enumerate_pads(hid):
         if BT_HID_SERVICE in path.lower():
             transport = BLUETOOTH
         if transport in (USB, BLUETOOTH):
-            controllers[path] = Controller(path, transport)
+            controllers[path] = Controller(path, transport, info.get("serial_number") or "")
     return sorted(controllers.values(), key=lambda pad: (pad.transport, pad.path))
+
+
+def cross_pressed(raw):
+    # Bluetooth can supply the simple state before a client requests full HID reports.
+    if len(raw) in (10, BT_HID_SIZE) and raw[0] == 1:
+        return bool(raw[5] & 0x20)
+    report = usb_input(bytes(raw))
+    return bool(report[8] & 0x20) if report is not None else None
+
+
+def identify_pad(hid, pads, stopped, timeout=30):
+    states = {}
+    candidates = set()
+    decide_at = None
+    deadline = monotonic() + timeout
+    with ExitStack() as scope:
+        handles = {}
+        for pad in pads:
+            handle = hid.device()
+            scope.callback(handle.close)
+            handle.open_path(pad.path)
+            handles[pad] = handle
+        while monotonic() < deadline and not stopped.is_set():
+            for pad, handle in handles.items():
+                pressed = cross_pressed(handle.read(BT_HID_SIZE, 10))
+                if pressed is not None:
+                    if pressed and states.get(pad) is False:
+                        candidates.add(pad)
+                        if decide_at is None:
+                            decide_at = monotonic() + .15
+                    states[pad] = pressed
+            if decide_at is not None and monotonic() >= decide_at:
+                # Simultaneous input is ambiguous. Wait for a new, unambiguous press.
+                if len(candidates) == 1:
+                    return candidates.pop()
+                candidates.clear()
+                decide_at = None
+    return None
+
+
+def confirm_flashing_pad(hid, pad, stopped, on_flash, timeout=8):
+    with closing(hid.device()) as handle:
+        handle.open_path(pad.path)
+        report = bytearray(48)
+        report[0] = 2
+        report[2] = 0x10  # Update only the white player indicators.
+        sequence = 0
+
+        def show(mask):
+            nonlocal sequence
+            report[44] = 0x20 | mask
+            write_report(handle, bt_output(report, sequence))
+            sequence = (sequence + 1) & 15
+
+        began = monotonic()
+        phase = 0
+        released = False
+        if stopped.is_set():
+            return False
+        show(0x04)
+        try:
+            on_flash()
+            while not stopped.is_set() and monotonic() - began < timeout:
+                pressed = cross_pressed(handle.read(BT_HID_SIZE, 20))
+                if pressed is False:
+                    released = True
+                elif pressed is True and released and not stopped.is_set():
+                    return True
+                next_phase = int((monotonic() - began) / .65)
+                if next_phase != phase:
+                    phase = next_phase
+                    show(0 if phase % 2 else 0x04)
+        finally:
+            show(0)
+    return False
 
 
 def read_features(handle):

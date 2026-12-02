@@ -32,6 +32,7 @@ const state = {
   scenario: "connected", battery: 78, bridge: true, theme: "dark",
   profile: "padrao", intensity: 70, left: 45, right: 55, reports: 0, rumble: 0,
   lightDraft: null,
+  enrollment: null, savedControllers: new Map(),
   events: ["Prévia inicializada. Os dados desta sessão são simulados."],
 };
 
@@ -50,6 +51,8 @@ const pageLabels = new Map(pages.map(([id, name]) => [id, name]));
 let cue = null;
 let cueTimer = null;
 let shownLight = null;
+let enrollmentTimer = null;
+const simulatedControllers = [1, 2];
 navigation.innerHTML = pages.map(([id, name, path]) => `
   <a href="#${id}" data-page="${id}">
     <svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true">
@@ -74,6 +77,53 @@ const range = (name, label) => `
 const button = (action, label, disabled = false) => `
   <button type="button" class="primary-button" data-action="${action}" ${disabled ? "disabled" : ""}>${label}</button>`;
 const count = (value, noun) => `${value} ${noun}${value === 1 ? "" : "s"}`;
+const escapeHtml = value => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+function renderEnrollment() {
+  const flow = state.enrollment;
+  if (!flow) {
+    const saved = [...state.savedControllers.values()];
+    return `<section class="panel panel-stack"><div class="panel-head">
+      <div><h2>Controles cadastrados</h2>${saved.length ? `<ul>${saved.map(name => `<li>${escapeHtml(name)}</li>`).join("")}</ul>` :
+        "<p>Identifique um DualSense e salve um nome para ele.</p>"}</div>
+      ${button("add-controller", "Adicionar controle", saved.length === simulatedControllers.length)}
+    </div></section>`;
+  }
+  const searching = flow.phase === "searching";
+  const confirmed = flow.phase === "confirmed";
+  const labels = ["Procurar", "Identificar", "Salvar perfil"];
+  const activeStep = searching ? 0 : confirmed ? 2 : 1;
+  return `<section class="panel panel-stack" aria-labelledby="add-title">
+    <ol class="enrollment-steps" aria-label="Etapas do cadastro">${labels.map((label, index) =>
+      `<li ${index === activeStep ? 'aria-current="step"' : ""}>${label}</li>`).join("")}</ol>
+    <h2 id="add-title">${searching ? "Procurando DualSense Bluetooth…" : confirmed ? "Controle confirmado" : "Aperte X no controle que está piscando"}</h2>
+    ${searching ? "<p>Buscando controles sem perfil.</p>" : confirmed ? "" :
+      `<p>Controle ${flow.index + 1} de ${flow.available.length} · LED branco abaixo do touchpad</p>`}
+    ${confirmed ? `<div class="enrollment-name"><label for="controller-name">Nome do controle</label>
+      <input id="controller-name" type="text" maxlength="32" autocomplete="off" placeholder="Controle da sala"></div>` : ""}
+    <p class="enrollment-error" aria-live="polite" id="enrollment-error"></p>
+    <div class="light-actions">
+      ${confirmed ? button("save-controller", "Salvar perfil") : searching ? "" : button("confirm-controller", "Simular botão X")}
+      <button type="button" class="quiet-button" data-action="cancel-controller">Cancelar</button>
+    </div>
+  </section>`;
+}
+
+function blinkCandidate(focus = false) {
+  const flow = state.enrollment;
+  flow.phase = "blinking";
+  flow.cycle = (flow.cycle ?? 0) + 1;
+  render(focus ? '[data-action="confirm-controller"]' : null);
+  enrollmentTimer = setTimeout(() => {
+    flow.index = (flow.index + 1) % flow.available.length;
+    blinkCandidate(document.activeElement?.dataset.action === "confirm-controller");
+  }, 8000);
+}
+
+function cancelEnrollment() {
+  clearTimeout(enrollmentTimer);
+  state.enrollment = null;
+}
 
 function overview() {
   const [status, detail, color] = scenarios[state.scenario];
@@ -127,7 +177,7 @@ const renderPages = {
           ${button("save-light", "Salvar no perfil", state.lightDraft === null)}
         </div>
       </div>
-    </section>`,
+    </section>${renderEnrollment()}`,
   emulacao: () => `
     <section class="panel">
       <div class="setting-row">
@@ -190,6 +240,11 @@ function currentPage() {
 }
 
 function selectLight(page) {
+  if (page === "controles" && state.enrollment) {
+    if (state.enrollment.phase === "blinking") return ["#f5faff", "LED de jogador", "A luz branca identifica um controle por vez."];
+    return [null, state.enrollment.phase === "confirmed" ? "Identificação concluída" : "Buscando controles",
+      state.enrollment.phase === "confirmed" ? "O LED de identificação foi apagado." : "O LED acende quando o controle é encontrado."];
+  }
   if (state.scenario === "waiting") return lighting.off;
   if (cue) return cue.definition;
   if (state.lightDraft && page === "controles") {
@@ -209,8 +264,12 @@ function renderLight(force = false) {
   document.querySelector("#light-detail").textContent = detail;
   lightChip.style.setProperty("--led", color || "var(--edge)");
   lightStage.hidden = page !== "controles" && !cue && light !== lighting.error;
-  const key = lightStage.hidden ? null : `${color}|${label}|${cue?.pulses ?? 0}`;
-  if (key !== null && (force || key !== shownLight)) model.show(color, cue?.pulses ?? 0);
+  const enrolling = page === "controles" && state.enrollment?.phase === "blinking";
+  const key = lightStage.hidden ? null : `${color}|${label}|${cue?.pulses ?? 0}|${enrolling ? state.enrollment.cycle : ""}`;
+  if (key !== null && (force || key !== shownLight)) {
+    if (enrolling) model.show(color, 12, true);
+    else model.show(color, cue?.pulses ?? 0);
+  }
   shownLight = key;
 }
 
@@ -254,7 +313,10 @@ function toggleTheme() {
 }
 
 window.addEventListener("hashchange", () => {
-  if (currentPage() !== "controles") state.lightDraft = null;
+  if (currentPage() !== "controles") {
+    state.lightDraft = null;
+    if (state.enrollment) cancelEnrollment();
+  }
   clearSignal();
   render();
 });
@@ -265,7 +327,37 @@ document.querySelector(".skip-link").addEventListener("click", event => {
 theme.addEventListener("click", toggleTheme);
 content.addEventListener("click", event => {
   const action = event.target.closest("[data-action]")?.dataset.action;
-  if (action === "haptic" && active()) {
+  if (action === "add-controller" && !state.enrollment) {
+    const available = simulatedControllers.filter(id => !state.savedControllers.has(id));
+    if (!available.length) return;
+    clearSignal();
+    state.enrollment = { phase: "searching", index: 0, available };
+    render('[data-action="cancel-controller"]');
+    enrollmentTimer = setTimeout(() => blinkCandidate(true), 620);
+    return;
+  } else if (action === "confirm-controller" && state.enrollment?.phase === "blinking") {
+    clearTimeout(enrollmentTimer);
+    state.enrollment.phase = "confirmed";
+    render("#controller-name");
+    return;
+  } else if (action === "cancel-controller" && state.enrollment) {
+    cancelEnrollment();
+    render('[data-action="add-controller"]');
+    return;
+  } else if (action === "save-controller" && state.enrollment?.phase === "confirmed") {
+    const name = content.querySelector("#controller-name").value.trim().replace(/\s+/g, " ");
+    if (!name || name.length > 32 || [...state.savedControllers.values()].some(item => item.toLowerCase() === name.toLowerCase())) {
+      content.querySelector("#enrollment-error").textContent = "Escolha um nome diferente de 1 a 32 caracteres.";
+      content.querySelector("#controller-name").focus();
+      return;
+    }
+    const { available, index } = state.enrollment;
+    state.savedControllers.set(available[index], name);
+    cancelEnrollment();
+    announcement.textContent = "Perfil do controle salvo na demonstração.";
+    render('[data-action="add-controller"]');
+    return;
+  } else if (action === "haptic" && active()) {
     state.reports += 1;
     log("USB Audio simulado nos canais 3/4. Um relatório Bluetooth 0x32 foi contabilizado.");
     signal("test", 1);

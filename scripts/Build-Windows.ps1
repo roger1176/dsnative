@@ -1,0 +1,49 @@
+# Builds an unsigned portable package and optionally a per-user installer.
+[CmdletBinding()]
+param([string]$InnoCompiler)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$work = Join-Path $root 'build/windows'
+$dist = Join-Path $root 'dist/windows'
+$venv = Join-Path $work 'venv'
+$python = Join-Path $venv 'Scripts/python.exe'
+
+function Invoke-Checked {
+    param([string]$Executable, [string[]]$Arguments)
+    & $Executable @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Executable encerrou com codigo $LASTEXITCODE."
+    }
+}
+
+Invoke-Checked py @('-3.13-64', '-m', 'venv', $venv)
+Invoke-Checked $python @('-c', "import platform, sys, tkinter; assert sys.platform == 'win32' and platform.machine() == 'AMD64'")
+Invoke-Checked $python @(
+    '-m', 'pip', '--disable-pip-version-check', 'install', '--only-binary=:all:', '--require-hashes',
+    '-r', (Join-Path $root 'requirements.txt'), '-r', (Join-Path $PSScriptRoot 'windows-build-requirements.txt')
+)
+Invoke-Checked $python @(
+    '-m', 'PyInstaller', '--clean', '--noconfirm', '--log-level', 'ERROR',
+    '--distpath', $dist, '--workpath', (Join-Path $work 'freeze'),
+    (Join-Path $PSScriptRoot 'DSNative.spec')
+)
+
+$package = Join-Path $dist 'DSNative'
+$licenses = Join-Path $package 'licenses'
+New-Item -ItemType Directory -Path $licenses -Force | Out-Null
+$basePython = & $python -c 'import sys; print(sys.base_prefix)'
+if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel identificar o runtime Python.' }
+Copy-Item (Join-Path $basePython 'LICENSE.txt') (Join-Path $licenses 'Python.txt')
+Copy-Item (Join-Path $venv 'Lib/site-packages/hidapi-*.dist-info/licenses') (Join-Path $licenses 'hidapi') -Recurse
+Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.md') $package
+$zip = Join-Path $dist 'DSNative-Windows-x64.zip'
+Compress-Archive -Path $package -DestinationPath $zip -Force
+Get-FileHash -Path $zip -Algorithm SHA256
+
+if ($InnoCompiler) {
+    Invoke-Checked (Resolve-Path -LiteralPath $InnoCompiler).Path @(
+        '/Q', (Join-Path $PSScriptRoot 'DSNative.iss')
+    )
+    Get-FileHash -Path (Join-Path $dist 'DSNative-Setup-Windows-x64.exe') -Algorithm SHA256
+}

@@ -2,17 +2,20 @@
 
 import argparse
 import asyncio
+from collections import Counter
 import ctypes
 import logging
 import os
 from pathlib import Path
 import sys
+from time import monotonic
 import webbrowser
 
 from .device import VirtualDevice
 from .desktop_worker import run_worker, supervise
 from .diagnostics import TRACE_LINE, TRACE_START, diagnose
-from .physical import BLUETOOTH, USB, enumerate_pads, probe_wired, relay
+from .physical import BLUETOOTH, USB, confirm_flashing_pad, enumerate_pads, identify_pad, probe_wired, relay
+from .profiles import valid_controller_id
 from .reports import battery
 from .session_status import Phase, Status
 from .usbip import HOST, LoopbackServer
@@ -28,6 +31,12 @@ def tcp_port(text):
     return port
 
 
+def controller_id(text):
+    if not valid_controller_id(text):
+        raise argparse.ArgumentTypeError("Perfil de controle inválido")
+    return text
+
+
 def arguments():
     parser = argparse.ArgumentParser(prog="dsnative", description="Ponte DualSense para Windows 11")
     parser.add_argument("--verbose", action="store_true", help="Ativa logs de diagnóstico")
@@ -37,9 +46,14 @@ def arguments():
     probe.add_argument("--index", type=int)
     bridge = commands.add_parser("bridge", help="Inicia uma ponte Bluetooth para USB/IP local")
     connect = commands.add_parser("connect", help="Gerencia automaticamente a conexão e a restauração do filtro")
+    commands.add_parser("recover", help="Restaura o filtro de uma sessão interrompida")
     app = commands.add_parser("app", help="Abre a janela do DSNative")
     app.add_argument("--worker-exe", type=Path, help="Executável dedicado da ponte em builds de desenvolvimento")
     worker = commands.add_parser("worker", help="Executa a ponte controlada pela janela")
+    worker_mode = worker.add_mutually_exclusive_group()
+    worker_mode.add_argument("--profile", type=controller_id)
+    worker_mode.add_argument("--add-controller", action="store_true")
+    worker.add_argument("--known-controller", type=controller_id, action="append", default=[])
     for command, port in ((bridge, 3240), (connect, 0), (worker, 0)):
         command.add_argument("--index", type=int, help="Índice mostrado pelo comando list")
         command.add_argument("--port", type=tcp_port, default=port, metavar="1024-65535")
@@ -64,7 +78,7 @@ def select(pads, index, transport):
     return pads[index]
 
 
-async def bridge(hid, options, selected, managed=None, emit=None):
+async def bridge(hid, options, selected, managed=None, emit=None, identity=None):
     device = VirtualDevice()
     server = LoopbackServer(device)
     port = await server.start(options.port)
@@ -88,7 +102,7 @@ async def bridge(hid, options, selected, managed=None, emit=None):
             if managed is not None:
                 await managed.attach_when_ready(device, port, lambda phase: emit(Status(phase)) if emit else None)
                 if emit is not None:
-                    group.create_task(report_bridge(device, server, emit))
+                    group.create_task(report_bridge(device, server, emit, identity))
     finally:
         if handler is not None:
             audio_logger.removeHandler(handler)
@@ -98,13 +112,13 @@ async def bridge(hid, options, selected, managed=None, emit=None):
         await server.close()
 
 
-async def report_bridge(device, server, emit):
+async def report_bridge(device, server, emit, identity):
     previous = None
     while True:
         ready = device.online and server.importer is not None
         percent, charge = battery(device.latest) if ready else (None, None)
         phase = Phase.READY if ready else Phase.USB_LOST if device.online else Phase.LINK_LOST
-        status = Status(phase, percent, charge == "charging", device.bt_audio_effects)
+        status = Status(phase, percent, charge == "charging", device.bt_audio_effects, controller_id=identity)
         if status != previous:
             emit(status)
             previous = status
@@ -121,7 +135,7 @@ def connect_windows(hid, options, emit=None, stopped=None):
     with connect_lock(state_dir):
         session.recover()
         try:
-            run = managed_bridge(hid, options, session, emit)
+            run = managed_bridge(hid, options, session, emit, stopped)
             if stopped is not None:
                 run = supervise(run, stopped, emit)
             asyncio.run(run, loop_factory=asyncio.SelectorEventLoop)
@@ -129,26 +143,89 @@ def connect_windows(hid, options, emit=None, stopped=None):
             session.cleanup()
 
 
-async def managed_bridge(hid, options, session, emit=None):
+def recover_windows():
+    state_dir = Path(os.environ["LOCALAPPDATA"]) / "DSNative"
+    if not state_dir.exists():
+        return
+    with connect_lock(state_dir):
+        if (state_dir / "connection.json").exists():
+            WindowsSession(WindowsTools.installed(), state_dir, Path(sys.executable)).recover()
+
+
+def add_controller(hid, options, emit, stopped):
+    state_dir = Path(os.environ["LOCALAPPDATA"]) / "DSNative"
+    known = set(options.known_controller)
+    with connect_lock(state_dir):
+        emit(Status(Phase.SEARCHING))
+        deadline = monotonic() + 45
+        while not stopped.is_set() and monotonic() < deadline:
+            pads = [pad for pad in enumerate_pads(hid) if pad.transport == BLUETOOTH]
+            identities = Counter(pad.identity for pad in pads)
+            candidates = [pad for pad in pads if pad.identity not in known and identities[pad.identity] == 1]
+            if not candidates:
+                stopped.wait(.5)
+                continue
+            for position, pad in enumerate(candidates, 1):
+                if stopped.is_set() or monotonic() >= deadline:
+                    break
+
+                def flash():
+                    emit(Status(Phase.BLINKING, position=position, total=len(candidates)))
+
+                try:
+                    confirmed = confirm_flashing_pad(hid, pad, stopped, flash)
+                except OSError:
+                    LOG.debug("DualSense indisponível durante a identificação")
+                    continue
+                if confirmed:
+                    emit(Status(Phase.CONFIRMED, controller_id=pad.identity))
+                    return
+            if not stopped.is_set():
+                emit(Status(Phase.SEARCHING))
+                stopped.wait(.5)
+        if not stopped.is_set():
+            raise OSError("Ligue um DualSense ainda sem perfil e aperte X quando os LEDs piscarem.")
+
+
+async def managed_bridge(hid, options, session, emit=None, stopped=None):
+    profile = getattr(options, "profile", None)
     waiting = False
     if emit is not None:
-        emit(Status(Phase.WAITING))
+        emit(Status(Phase.WAITING_PROFILE if profile else Phase.WAITING))
     while True:
         pads = await asyncio.to_thread(enumerate_pads, hid)
-        connected = sum(pad.transport == BLUETOOTH for pad in pads)
-        if emit is not None and options.index is None and connected > 1:
-            raise OSError("Há mais de um DualSense conectado. Desligue os demais e clique em Conectar.")
-        if options.index is not None or connected:
+        connected = [pad for pad in pads if pad.transport == BLUETOOTH]
+        if profile is not None:
+            matches = [pad for pad in connected if pad.identity == profile]
+            if len(matches) > 1:
+                raise OSError("Dois controles correspondem ao perfil. Identifique o DualSense pelo botão X.")
+            if matches:
+                controller = matches[0]
+                break
+        elif emit is not None and stopped is not None and options.index is None and len(connected) > 1:
+            emit(Status(Phase.SELECTING))
+            try:
+                controller = await asyncio.to_thread(identify_pad, hid, connected, stopped)
+            except OSError as error:
+                raise OSError("Confira se os controles continuam conectados e tente novamente.") from error
+            if stopped.is_set():
+                return
+            if controller is None:
+                raise OSError("Clique em Conectar e aperte X em um único DualSense.")
+            break
+        elif options.index is not None or connected:
             controller = select(pads, options.index, BLUETOOTH)
             break
         if not waiting:
             LOG.info("Ligue o DualSense e conecte-o ao Windows via Bluetooth.")
             waiting = True
         await asyncio.sleep(1)
+    if stopped is not None and stopped.is_set():
+        return
     if emit is not None:
         emit(Status(Phase.FILTERING))
     session.prepare(controller.path)
-    await bridge(hid, options, controller.path, session, emit)
+    await bridge(hid, options, controller.path, session, emit, controller.identity)
 
 
 async def trace_audio(device, logger):
@@ -187,6 +264,13 @@ def main():
     if sys.platform != "win32":
         LOG.error("A interface HID deste protótipo requer Windows 11")
         return 2
+    if options.command == "recover":
+        try:
+            recover_windows()
+        except OSError as error:
+            LOG.error("%s", error)
+            return 1
+        return 0
     try:
         import hid
     except ImportError:
@@ -207,7 +291,7 @@ def main():
         elif options.command == "connect":
             connect_windows(hid, options)
         elif options.command == "worker":
-            return run_worker(hid, options, connect_windows)
+            return run_worker(hid, options, add_controller if options.add_controller else connect_windows)
         else:
             selected = None
             if options.index is not None:

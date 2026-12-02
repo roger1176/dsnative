@@ -46,3 +46,13 @@ Os logs não gravam PCM e o servidor USB/IP não recebe o PID de origem. Atribua
 | Conexão gerenciada no Predator | Com os drivers oficiais já instalados, o executável de teste selecionou o controle Bluetooth, verificou o isolamento, escolheu uma porta TCP local e anexou o dispositivo virtual. No encerramento, a comparação das configurações confirmou a restauração do HidHide, a remoção da porta e a exclusão do registro de recuperação. |
 | Janela de desenvolvimento no Predator | O teste acionou **Conectar** com o DualSense desligado e fechou a janela durante a espera. Com o controle Bluetooth ligado, a janela exibiu 20% de bateria, USB virtual ativo e háptica aguardando sinal. O fechamento removeu a porta virtual e o registro de recuperação e restaurou o HidHide. O ensaio da janela foi feito com o jogo fechado. |
 | Assassin’s Creed Mirage | Pendente. |
+
+## Cadastro e distribuição
+
+| Teste | Resultado observado |
+| --- | --- |
+| Cadastro de controle no Predator | A janela registrou a procura, a escrita do LED branco, a pressão de **X** e o salvamento de um perfil temporário. O perfil ficou selecionado após salvar. HidHide e portas USB foram conferidos antes e depois. Havia um DualSense físico disponível. A escolha entre dois controles foi exercitada em simulação. |
+| Pacote Windows x64 | Os hashes SHA-256 do ZIP e do instalador conferiram após a cópia para o Mac. Em uma sessão de usuário sem elevação, o instalador de teste instalou o app, o executável empacotado abriu e fechou a janela, e o desinstalador removeu o app e seu registro. O Predator já tinha os drivers instalados. |
+| Ponte empacotada sem elevação | O Predator conectou com descoberta automática e com um perfil de teste carregado do disco. A ponte reportou bateria e USB virtual ativo. Nas duas sessões, o encerramento restaurou o HidHide e as portas USB. |
+| Restauração do ZIP | O pacote portátil foi extraído para um diretório separado, e o executável encontrou a prévia HTML incluída. |
+| Testes automatizados | 46 testes Python passaram no Mac e no Windows. Oito testes da prévia passaram, incluindo a troca de candidato e o salvamento do perfil simulado. |

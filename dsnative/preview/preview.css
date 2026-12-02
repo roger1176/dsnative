@@ -91,6 +91,15 @@ p { margin: 0; }
 .scenario { margin-top: 24px; }
 select, .quiet-button, .primary-button { border: 1px solid var(--edge); background: var(--field); border-radius: 9px; padding: 8px 12px; }
 .primary-button { border-color: var(--accent); background: var(--active); font-weight: 650; }
+.enrollment-steps { display: flex; flex-wrap: wrap; gap: 10px 18px; padding: 0; margin: 0 0 18px; list-style: none; color: var(--muted); }
+.enrollment-steps li { display: flex; align-items: center; gap: 7px; }
+.enrollment-steps li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--edge); }
+.enrollment-steps [aria-current="step"] { color: var(--accent); font-weight: 650; }
+.enrollment-steps [aria-current="step"]::before { background: currentColor; box-shadow: 0 0 10px currentColor; }
+.enrollment-name { display: grid; gap: 6px; max-width: 320px; margin: 14px 0; }
+.enrollment-name input { border: 1px solid var(--edge); background: var(--field); color: inherit; border-radius: 9px; padding: 9px 12px; }
+.enrollment-error:empty { display: none; }
+.enrollment-error { color: var(--warn); }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: .55; cursor: default; }
 .setting-row + .setting-row { padding-top: 14px; margin-top: 14px; border-top: 1px solid var(--edge); }

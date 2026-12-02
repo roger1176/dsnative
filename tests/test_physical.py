@@ -1,12 +1,18 @@
 import asyncio
+from collections import deque
 from contextlib import suppress
 from inspect import iscoroutinefunction
+from itertools import count
 import struct
+from threading import Event
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from dsnative.device import VirtualDevice
-from dsnative.physical import BLUETOOTH, USB, enumerate_pads, physical_session
+from dsnative.physical import (
+    BLUETOOTH, USB, Controller, confirm_flashing_pad, cross_pressed, enumerate_pads, identify_pad, physical_session,
+)
 from dsnative.reports import checksum, neutral_input
 
 
@@ -99,3 +105,68 @@ class PhysicalTests(unittest.IsolatedAsyncioTestCase):
         result = enumerate_pads(SimpleNamespace(enumerate=lambda _vid, _pid: rows))
         self.assertEqual([item.transport for item in result], [USB, BLUETOOTH, BLUETOOTH])
         self.assertEqual([item.path for item in result], [rows[0]["path"], rows[2]["path"], rows[3]["path"]])
+
+    def test_selection_uses_a_new_press_and_closes_both_handles(self):
+        first = Controller(b"first", BLUETOOTH)
+        second = Controller(b"second", BLUETOOTH)
+        opened = []
+        closed = []
+
+        def handle_for(reports):
+            reports = deque(reports)
+            handle = SimpleNamespace(open_path=opened.append, read=lambda *_: reports.popleft() if reports else b"")
+            handle.close = lambda: closed.append(handle)
+            return handle
+
+        released = b"\x01" + bytes(9)
+        pressed = released[:5] + b"\x20" + released[6:]
+        first_handle = handle_for([pressed, pressed])
+        second_handle = handle_for([released, pressed])
+        devices = iter((first_handle, second_handle))
+        hid = SimpleNamespace(device=lambda: next(devices))
+        clock = count(step=.02)
+        with patch("dsnative.physical.monotonic", side_effect=lambda: next(clock)):
+            self.assertEqual(identify_pad(hid, [first, second], Event()), second)
+        self.assertEqual(opened, [first.path, second.path])
+        self.assertEqual(closed, [second_handle, first_handle])
+
+    def test_cross_bit_in_full_bluetooth_report_requires_valid_checksum(self):
+        body = bytearray(74)
+        body[0] = 0x31
+        body[9] = 0x20
+        valid = bytes(body) + checksum(0xA1, body)
+        self.assertIs(cross_pressed(valid), True)
+        self.assertIsNone(cross_pressed(valid[:-1] + bytes([valid[-1] ^ 1])))
+
+    def test_controller_identity_survives_path_change_when_serial_is_reported(self):
+        original = Controller(b"first-path", BLUETOOTH, "020000000001")
+        moved = Controller(b"another-path", BLUETOOTH, "020000000001")
+        other = Controller(b"first-path", BLUETOOTH, "020000000002")
+        self.assertEqual(original.identity, moved.identity)
+        self.assertNotEqual(original.identity, other.identity)
+        self.assertEqual(Controller(b"PATH", BLUETOOTH).identity, Controller(b"path", BLUETOOTH).identity)
+
+    def test_confirmation_flashes_only_player_indicator_and_cleans_up(self):
+        released = b"\x01" + bytes(9)
+        pressed = released[:5] + b"\x20" + released[6:]
+        reports = iter((pressed, released, pressed))
+        handle = FakeHid()
+        handle.read = lambda *_: next(reports)
+        phases = []
+        pad = Controller(b"controller", BLUETOOTH)
+        result = confirm_flashing_pad(SimpleNamespace(device=lambda: handle), pad, Event(), lambda: phases.append("flash"))
+        self.assertTrue(result)
+        self.assertTrue(handle.closed)
+        self.assertEqual(phases, ["flash"])
+        for mask in (0x24, 0x20):
+            packet = handle.writes.get_nowait()
+            self.assertEqual(packet[3:50], b"\x00\x10" + bytes(41) + bytes([mask]) + bytes(3))
+            self.assertEqual(packet[-4:], checksum(0xA2, packet[:-4]))
+
+    def test_cancelling_the_flash_turns_the_indicator_off(self):
+        handle = FakeHid()
+        stopped = Event()
+        pad = Controller(b"controller", BLUETOOTH)
+        self.assertFalse(confirm_flashing_pad(SimpleNamespace(device=lambda: handle), pad, stopped, stopped.set))
+        self.assertTrue(handle.closed)
+        self.assertEqual([handle.writes.get_nowait()[46] for _ in range(2)], [0x24, 0x20])
