@@ -62,13 +62,12 @@ class SetupSession:
             log = self._log.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return False
-        for driver in ("usbip-win2", "HidHide"):
-            if any(line.endswith(f"Driver timeout: {driver}") for line in log.splitlines()):
-                with self._lock:
-                    self._phase = "driver_timeout"
-                    self._error = f"O instalador de {driver} excedeu o tempo de espera. Consulte {self._log}."
-                return True
-        return False
+        if not any(line.endswith("Driver timeout: HidHide") for line in log.splitlines()):
+            return False
+        with self._lock:
+            self._phase = "driver_timeout"
+            self._error = f"O instalador do HidHide excedeu o tempo de espera. Consulte {self._log}."
+        return True
 
     def _can_close(self):
         with self._lock:

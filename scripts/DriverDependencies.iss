@@ -74,7 +74,7 @@ begin
   Info.Verb := 'runas';
   Info.FileName := PackagePath;
   Info.Parameters := Arguments;
-  Info.Directory := ExpandConstant('{sys}');
+  Info.Directory := GetSystemDir;
   Info.ShowCommand := SW_SHOWNORMAL;
   if (ShellExecuteEx(Info) = 0) or (Info.Process = 0) then
     RaiseException(FmtMessage(ExpandConstant('{cm:DriverLaunchFailed}'), [Name]));
@@ -98,6 +98,7 @@ var
   PackagePath: String;
   PackageLock: TFileStream;
   ExitCode: DWORD;
+  UsbipExitCode: Integer;
 begin
   PackagePath := ExpandConstant('{tmp}\') + FileName;
   { Keep the verified executable read-only until its elevated process exits. }
@@ -106,7 +107,15 @@ begin
     if CompareText(GetSHA256OfFile(PackagePath), Digest) <> 0 then
       RaiseException(FmtMessage(ExpandConstant('{cm:DriverHashFailed}'), [Name]));
     Log('Installing official driver: ' + Name);
-    ExitCode := RunDriver(Name, PackagePath, Arguments);
+    if Name = 'HidHide' then
+      ExitCode := RunDriver(Name, PackagePath, Arguments)
+    else
+    begin
+      if not ShellExec('runas', PackagePath, Arguments, ExpandConstant('{sys}'),
+          SW_SHOWNORMAL, ewWaitUntilTerminated, UsbipExitCode) then
+        RaiseException(FmtMessage(ExpandConstant('{cm:DriverLaunchFailed}'), [Name]));
+      ExitCode := UsbipExitCode;
+    end;
     Log(Format('%s installer exit code: %d', [Name, ExitCode]));
     if ExitCode = 3010 then
       DriversNeedRestart := True
