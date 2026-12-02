@@ -1,6 +1,6 @@
 # Builds an unsigned portable package and optionally a per-user installer.
 [CmdletBinding()]
-param([string]$InnoCompiler)
+param([string]$InnoCompiler, [string]$PythonExecutable)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -17,7 +17,11 @@ function Invoke-Checked {
     }
 }
 
-Invoke-Checked py @('-3.13-64', '-m', 'venv', $venv)
+if ($PythonExecutable) {
+    Invoke-Checked $PythonExecutable @('-m', 'venv', $venv)
+} else {
+    Invoke-Checked py @('-3.13-64', '-m', 'venv', $venv)
+}
 Invoke-Checked $python @('-c', "import platform, sys, tkinter; assert sys.platform == 'win32' and platform.machine() == 'AMD64'")
 Invoke-Checked $python @(
     '-m', 'pip', '--disable-pip-version-check', 'install', '--only-binary=:all:', '--require-hashes',

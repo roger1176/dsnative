@@ -27,13 +27,33 @@ Source: "..\dist\windows\DSNative\*"; DestDir: "{app}"; Flags: ignoreversion rec
 Name: "{group}\DSNative"; Filename: "{app}\DSNative.exe"
 
 [Run]
-Filename: "{app}\DSNative.exe"; Description: "{cm:LaunchProgram,DSNative}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\DSNative.exe"; Description: "{cm:LaunchProgram,DSNative}"; Flags: nowait postinstall skipifsilent; Check: CanLaunch
 
 [CustomMessages]
 ptbr.RecoveryFailed=Feche o DSNative e tente remover novamente. Se a última sessão tiver sido interrompida, abra o app para restaurar o filtro antes de remover.
 en.RecoveryFailed=Close DSNative and try uninstalling again. If the last session was interrupted, open the app to restore its filter first.
+ptbr.DriverDownloadTitle=Preparando drivers do DualSense
+ptbr.DriverDownloadDetail=Baixando os instaladores oficiais necessários para o DSNative.
+ptbr.DriverConsent=O DSNative precisa do usbip-win2 e do HidHide. O instalador baixa apenas os drivers que faltam e o Windows pede autorização para instalá-los. Continuar?
+ptbr.DriverConsentDeclined=Autorize a instalação dos drivers para continuar.
+ptbr.DriverHashFailed=O pacote de %1 não passou na verificação de integridade.
+ptbr.DriverLaunchFailed=O Windows não iniciou o instalador de %1. Confira se a autorização foi concedida.
+ptbr.DriverInstallFailed=O instalador de %1 encerrou com o código %2.
+ptbr.DriverNotFound=Os instaladores terminaram, mas o DSNative não encontrou as duas ferramentas no local esperado.
+ptbr.DriverPreparationFailed=Não foi possível preparar os drivers. Confira a conexão e tente novamente.
+en.DriverDownloadTitle=Preparing DualSense drivers
+en.DriverDownloadDetail=Downloading the official installers required by DSNative.
+en.DriverConsent=DSNative requires usbip-win2 and HidHide. Setup downloads the missing drivers and Windows requests permission to install them. Continue?
+en.DriverConsentDeclined=Approve driver installation to continue.
+en.DriverHashFailed=The %1 package failed its integrity check.
+en.DriverLaunchFailed=Windows did not start the %1 installer. Check that permission was granted.
+en.DriverInstallFailed=The %1 installer exited with code %2.
+en.DriverNotFound=The installers finished, but DSNative could not find both tools in the expected location.
+en.DriverPreparationFailed=Driver setup could not finish. Check the connection and try again.
 
 [Code]
+#include "DriverDependencies.iss"
+
 function InitializeUninstall(): Boolean;
 var
   Bridge: String;

@@ -34,7 +34,7 @@ O código portátil pode ser verificado no macOS, Linux ou Windows via `python -
 
 Com Node.js disponível, `node --test tests/test_preview.cjs` verifica navegação e interações simuladas.
 
-O [GitHub Actions](https://github.com/roger1176/dsnative/actions/workflows/tests.yml) roda as suítes Python no Windows e no macOS e os testes da prévia HTML no Linux.
+O [GitHub Actions](https://github.com/roger1176/dsnative/actions/workflows/tests.yml) roda as suítes Python no Windows e no macOS e os testes da prévia HTML no Linux. Na branch principal, também testa a instalação integrada dos drivers, a reinstalação e a remoção do app em uma VM Windows.
 
 A licença do código do DSNative será definida antes de uma distribuição pública. Os descritores HID e USB Audio trazem seu [aviso de terceiros](THIRD-PARTY-NOTICES.md).
 
@@ -42,7 +42,7 @@ A licença do código do DSNative será definida antes de uma distribuição pú
 
 Em uma máquina de build Windows x64 com Python 3.13 e Tk, execute `powershell -File scripts\Build-Windows.ps1`. O ZIP em `dist\windows\DSNative-Windows-x64.zip` inclui o Python e a janela. Extraia a pasta completa e abra **DSNative.exe**. Para usar a ponte, o PC precisa ter usbip-win2 e HidHide instalados conforme a seção de bancada. O pacote é uma compilação de teste sem assinatura.
 
-Passe `-InnoCompiler CAMINHO\ISCC.exe` ao script para gerar também `DSNative-Setup-Windows-x64.exe`. O instalador de teste instala o app para o usuário atual e adiciona o atalho ao menu Iniciar. Os drivers são instalados separadamente e os perfis locais são preservados ao remover o app. [Inno Setup](https://jrsoftware.org/inno-setup)
+Passe `-InnoCompiler CAMINHO\ISCC.exe` ao script para gerar também `DSNative-Setup-Windows-x64.exe`. O instalador de teste instala o app para o usuário atual e adiciona o atalho ao menu Iniciar. Quando falta algum driver, o setup baixa a versão oficial, confere o SHA-256 e pede a autorização do Windows para instalá-la. Se o Windows pedir para reiniciar, faça isso antes de usar o app. A remoção do app preserva os drivers compartilhados e os perfis locais. [Inno Setup](https://jrsoftware.org/inno-setup)
 
 Na janela do DSNative, clique em **Adicionar controle**. O LED branco abaixo do touchpad pisca em um controle Bluetooth por vez. Aperte **X** no controle iluminado, dê um nome e clique em **Salvar perfil**. Use o perfil salvo para conectar o mesmo controle em sessões futuras. Os perfis são locais e identificam o controle pelo serial Bluetooth quando o Windows o fornece. Com o controle desligado, o app aguarda pelo perfil selecionado.
 
