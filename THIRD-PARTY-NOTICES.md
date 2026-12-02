@@ -23,3 +23,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Prévia 3D do DualSense
+
+- **PS5 Controller**, de [Taohid Animation](https://sketchfab.com/taohidanimation), sob [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Modelo original](https://sketchfab.com/3d-models/ps5-controller-b7bb9c5102a04cb0b1966c6d02bad7d6).
+- A [versão utilizada](https://github.com/Kollynce/dualsense-controller/tree/bf606f192bd2ba0ff6462b8939c5a304cb2ede94/controller) separou a geometria original em partes nomeadas e preservou as texturas. O DSNative codifica esse GLB em JavaScript para uso offline e altera luz e materiais em tempo de execução.
+- O visualizador inclui **Three.js 0.180.0**, sob licença MIT, reunido com GLTFLoader e RoomEnvironment para uso offline. [Licença incluída](dsnative/preview/vendor/THREE-LICENSE.txt), [código de origem](https://github.com/mrdoob/three.js/tree/r180).

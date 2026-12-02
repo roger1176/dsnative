@@ -89,6 +89,8 @@ class ImportSession:
                     raise ProtocolError("Unexpected USB/IP command or repeated sequence")
                 transfer = await read_transfer(reader, header, sequence, direction, endpoint)
                 if len(self.tasks) >= MAX_PENDING:
+                    if (endpoint, direction) == (PLAYBACK_EP, 0):
+                        self.device.audio_lost_packets += max(transfer.count, 0)
                     await self.finish(transfer, -11)
                     continue
                 task = asyncio.create_task(self.complete(transfer))
@@ -148,6 +150,7 @@ class ImportSession:
         if not (playback or capture) or not device.audio_alt[endpoint]:
             return STALL, b"", 0
         if playback and any(size % 8 for _, size in transfer.packets):
+            device.audio_lost_packets += transfer.count
             return STALL, b"", 0
         if capture and any(size % 4 or size > 196 for _, size in transfer.packets):
             return STALL, b"", 0
@@ -157,6 +160,8 @@ class ImportSession:
         now = loop.time()
         start = max(now, device.audio_until[endpoint])
         if start - now > 0.100:
+            if playback:
+                device.audio_lost_packets += transfer.count
             return -11, b"", 0
         end = start + transfer.count / 1000
         device.audio_until[endpoint] = end
@@ -164,15 +169,24 @@ class ImportSession:
         # of USB writes as fast as the client can submit them.
         await asyncio.sleep(max(0, end - now))
         if generation != device.audio_generation[endpoint]:
+            if playback:
+                device.audio_lost_packets += transfer.count
             return -104, b"", 0
         if capture:
             device.capture_packets += transfer.count
             # Preserve capture topology. The physical Bluetooth mic is not opened.
             return 0, bytes(sum(min(size, CAPTURE_BYTES) for _, size in transfer.packets)), 0
-        if device.haptics is stream:
+        if device.haptics is stream and device.online:
             device.audio_urbs += 1
             for offset, size in transfer.packets:
-                device.submit_audio(transfer.data[offset:offset + size])
+                if size:
+                    device.submit_audio(transfer.data[offset:offset + size])
+                else:
+                    device.audio_lost_packets += 1
+                    # Keep the 1 ms interval without counting synthetic silence as game PCM.
+                    stream.submit(bytes(48 * 8))
+        else:
+            device.audio_lost_packets += transfer.count
         return 0, b"", sum(size for _, size in transfer.packets)
 
     async def finish(self, transfer, status, payload=b"", actual=0):

@@ -1,11 +1,17 @@
-# Read-only inventory of the composite DualSense exported through usbip-win2.
+﻿# Read-only inventory of the composite DualSense exported through usbip-win2.
 # Run after USB/IP attach and before launching the game.
 $ErrorActionPreference = 'Stop'
+$deviceProperties = @{}
 
 function Get-DevicePropertyData {
     param([string]$DeviceId, [string]$KeyName)
+    $cacheKey = "$DeviceId|${KeyName}"
+    if ($deviceProperties.ContainsKey($cacheKey)) {
+        return $deviceProperties[$cacheKey]
+    }
     $property = Get-PnpDeviceProperty -InstanceId $DeviceId -KeyName $KeyName -ErrorAction SilentlyContinue
-    if ($property) { $property.Data }
+    $deviceProperties[$cacheKey] = if ($property) { $property.Data } else { $null }
+    return $deviceProperties[$cacheKey]
 }
 
 function Get-DeviceAncestors {
@@ -19,7 +25,8 @@ function Get-DeviceAncestors {
     }
 }
 
-$roots = @(Get-PnpDevice -PresentOnly | Where-Object {
+$present = @(Get-PnpDevice -PresentOnly)
+$roots = @($present | Where-Object {
     $_.InstanceId -match '^USB\\VID_054C&PID_0CE6\\' -and
     (Get-DevicePropertyData $_.InstanceId 'DEVPKEY_Device_Service') -eq 'usbccgp' -and
     @(Get-DeviceAncestors $_.InstanceId | Where-Object {
@@ -36,12 +43,15 @@ if (-not $container -or $container -eq [guid]::Empty) {
     throw 'A raiz USB virtual ainda está sem ContainerId.'
 }
 
-$hardwareChildren = @(Get-PnpDevice -PresentOnly -Class HIDClass,Media | Where-Object {
-    $_.Status -eq 'OK' -and @(Get-DeviceAncestors $_.InstanceId) -contains $root.InstanceId
+$hardwareChildren = @($present | Where-Object {
+    $_.Status -eq 'OK' -and $_.Class -in 'HIDClass','Media' -and
+    $_.InstanceId -match '^(USB|HID)\\VID_054C&PID_0CE6([&\\]|$)' -and
+    @(Get-DeviceAncestors $_.InstanceId) -contains $root.InstanceId
 })
 $hid = @($hardwareChildren | Where-Object { $_.Class -eq 'HIDClass' })
 $media = @($hardwareChildren | Where-Object { $_.Class -eq 'Media' })
-$endpoints = @(Get-PnpDevice -PresentOnly -Class AudioEndpoint | Where-Object {
+$endpoints = @($present | Where-Object {
+    $_.Class -eq 'AudioEndpoint' -and
     (Get-DevicePropertyData $_.InstanceId 'DEVPKEY_Device_ContainerId') -eq $container
 })
 

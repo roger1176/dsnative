@@ -2,11 +2,13 @@ import asyncio
 from contextlib import suppress
 import struct
 import unittest
+from unittest.mock import patch
 
 from dsnative.device import NO_DEVICE, VirtualDevice
+from dsnative.diagnostics import exported_dualsense
 from dsnative.hid_descriptor import REPORT_DESCRIPTOR
 from dsnative.reports import neutral_input
-from dsnative.usbip import LoopbackServer
+from dsnative.usbip import ImportSession, LoopbackServer, Transfer
 
 
 def setup(kind, request, value, target, length):
@@ -45,9 +47,9 @@ class UsbIpTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(info[300:304], bytes.fromhex("054c0ce6"))
         return reader, writer
 
-    async def response(self, reader, sequence, status, actual, direction=0, packet_count=-1):
+    async def response(self, reader, sequence, status, actual, direction=0, packet_count=-1, errors=0):
         response = struct.unpack(">IIIIIiiiii8x", await reader.readexactly(48))
-        self.assertEqual(response, (3, sequence, 0, 0, 0, status, actual, 0, packet_count, 0))
+        self.assertEqual(response, (3, sequence, 0, 0, 0, status, actual, 0, packet_count, errors))
         return await reader.readexactly(actual) if direction else b""
 
     async def test_list_and_exclusive_import(self):
@@ -60,6 +62,11 @@ class UsbIpTests(unittest.IsolatedAsyncioTestCase):
         reader, writer = await self.connect()
         writer.write(bytes.fromhex("0111800300000000") + b"1-1".ljust(32, b"\0"))
         self.assertEqual(await reader.read(), bytes.fromhex("0111000300000001"))
+
+    async def test_diagnostic_detects_only_an_available_composite_export(self):
+        self.assertTrue(await asyncio.to_thread(exported_dualsense, self.port))
+        self.device.set_physical(None)
+        self.assertFalse(await asyncio.to_thread(exported_dualsense, self.port))
 
     async def test_hid_descriptor_features_input_output_unlink_and_reconnect(self):
         reader, writer = await self.import_device()
@@ -131,6 +138,53 @@ class UsbIpTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.device.capture_packets, 2)
         self.assertEqual(self.device.audio_alt, {1: 0, 2: 1})
         self.assertFalse(self.device.haptics.active)
+
+    async def test_overdue_audio_batch_is_rejected_and_counted(self):
+        reader, writer = await self.import_device()
+        writer.write(submit(1, 0, 0, 0, setup(1, 11, 1, 1, 0)))
+        await self.response(reader, 1, 0, 0)
+        self.device.audio_until[1] = asyncio.get_running_loop().time() + 5
+        writer.write(submit(2, 0, 1, 384, data=bytes(384), packets=((0, 384),)))
+        await self.response(reader, 2, -11, 0, packet_count=1, errors=1)
+        self.assertEqual(struct.unpack(">IIIi", await reader.readexactly(16)), (0, 384, 0, -11))
+        self.assertEqual(self.device.audio_lost_packets, 1)
+        self.assertEqual(self.device.audio_frames, 0)
+
+    async def test_disconnect_during_iso_batch_drops_audio_from_previous_link(self):
+        device = self.device
+        device.control(setup(1, 11, 1, 1, 0), b"")
+        # Leave old data queued as well as in flight, then interrupt the physical link
+        # at the scheduling await rather than depending on a real clock.
+        effect = struct.pack("<hhhh", 0, 0, 8192, -4096)
+        device.haptics.submit(effect * 512)
+
+        async def reconnect(_delay):
+            device.set_physical(None)
+            device.set_physical({})
+
+        transfer = Transfer(1, 0, 1, 384, 0, 1, bytes(8), effect * 48, ((0, 384),))
+        with patch("dsnative.usbip.asyncio.sleep", reconnect):
+            status, payload, actual = await ImportSession(device, None).audio(transfer)
+        self.assertEqual((status, payload, actual), (0, b"", 384))
+        self.assertEqual(device.audio_lost_packets, 1)
+        self.assertEqual(device.bt_audio_drops, 1)
+        self.assertEqual(device.audio_frames, 0)
+        self.assertFalse(device.haptics.active)
+
+    async def test_empty_iso_packet_preserves_time_with_silence(self):
+        reader, writer = await self.import_device()
+        writer.write(submit(1, 0, 0, 0, setup(1, 11, 1, 1, 0)))
+        await self.response(reader, 1, 0, 0)
+        frame = struct.pack("<hhhh", 0, 0, 8192, -4096)
+        pcm = frame * (512 - 48)
+        packets = ((0, 0),) + tuple((index * 384, 384) for index in range(9)) + ((3456, 256),)
+        writer.write(submit(2, 0, 1, len(pcm), data=pcm, packets=packets))
+        await self.response(reader, 2, 0, len(pcm), packet_count=len(packets))
+        await reader.readexactly(16 * len(packets))
+        self.assertEqual(self.device.audio_lost_packets, 1)
+        self.assertEqual(self.device.audio_frames, 464)
+        packet = self.device.haptics.poll(100, 0)
+        self.assertEqual(packet[13:77], bytes(6) + bytes((32, 240)) * 29)
 
     async def test_bad_packet_cannot_consume_unbounded_data(self):
         reader, writer = await self.import_device()

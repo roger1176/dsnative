@@ -10,6 +10,14 @@
 | 5. Distribuição | P1 | Gerar DSNative.exe e instalador próprio assinados. Testar instalação online e offline, atualização e reversão, operação como usuário comum, remoção assistida e Windows com Secure Boot e HVCI. Publicar licenças, SBOM e matriz real de compatibilidade. |
 | 6. Áudio e expansão | P2 | Avaliar alto-falante, fone e microfone separadamente. Validar formato, consentimento, qualidade, latência e convivência com a háptica. Avaliar Edge e Windows 11 ARM64. |
 
+## Critérios para a primeira versão para usuários
+
+- Em uma instalação limpa de Windows 11 x64, o usuário instala, abre e conecta um DualSense padrão pela interface. O instalador inclui o runtime do aplicativo e verifica as dependências. O uso diário ocorre pela interface com privilégios de usuário comum.
+- A interface explica o que fazer quando o controle está desligado, o Bluetooth está indisponível, falta um driver, existe outro gerenciador de controles ou é necessário reconectar o DualSense. A bateria e o estado de conexão refletem o dispositivo real.
+- Após fechar o app, interromper a ponte ou reiniciar o PC, a porta virtual e as alterações no HidHide são verificadas. Configurações feitas por outros aplicativos são preservadas.
+- O primeiro uso é testado com pessoas em uma instalação limpa. A navegação por teclado, a leitura dos estados e as instruções de recuperação são verificadas antes da distribuição. Depois de instalado, o DSNative funciona offline e dispensa cadastro e assinatura.
+- A matriz de teste registra instalações limpas em PCs Intel e AMD, diferentes adaptadores Bluetooth e as versões do Windows qualificadas. Windows ARM64 e DualSense Edge entram como alvos separados após validação.
+
 ## Protocolo de bancada
 
 1. Registrar build do Windows, estado de segurança, versão assinada do driver, firmware e adaptador BT. Usar um DualSense padrão e um título com suporte nativo conhecido em USB.

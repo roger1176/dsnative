@@ -49,6 +49,7 @@ class VirtualDevice:
         self.audio_frames = 0
         self.audio_packets = 0
         self.audio_urbs = 0
+        self.audio_lost_packets = 0
         self.capture_packets = 0
         self.actuator_peaks = [0, 0]
         self.rumble_reports = 0
@@ -76,7 +77,7 @@ class VirtualDevice:
     def clear_outputs(self):
         while not self.outputs.empty():
             self.outputs.get_nowait()
-        self.bt_audio_drops += self.haptics.drops
+        self.bt_audio_drops += self.haptics.drops + len(self.haptics.blocks)
         self.haptics = HapticsStream()
 
     def set_physical(self, features):
@@ -155,6 +156,7 @@ class VirtualDevice:
                         self.audio_until[target] = 0
                         if target == PLAYBACK_EP:
                             self.haptics.pcm = PcmConverter()
+                            self.haptics.drops += len(self.haptics.blocks)
                             self.haptics.blocks.clear()
                     self.audio_alt[target] = value
                     return 0, b""

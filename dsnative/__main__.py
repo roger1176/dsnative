@@ -4,11 +4,19 @@ import argparse
 import asyncio
 import ctypes
 import logging
+import os
+from pathlib import Path
 import sys
+import webbrowser
 
 from .device import VirtualDevice
+from .desktop_worker import run_worker, supervise
+from .diagnostics import TRACE_LINE, TRACE_START, diagnose
 from .physical import BLUETOOTH, USB, enumerate_pads, probe_wired, relay
+from .reports import battery
+from .session_status import Phase, Status
 from .usbip import HOST, LoopbackServer
+from .windows_session import WindowsSession, WindowsTools, connect_lock
 
 LOG = logging.getLogger("dsnative")
 
@@ -28,9 +36,20 @@ def arguments():
     probe = commands.add_parser("probe-usb", help="Mostra entradas de um DualSense USB")
     probe.add_argument("--index", type=int)
     bridge = commands.add_parser("bridge", help="Inicia uma ponte Bluetooth para USB/IP local")
-    bridge.add_argument("--index", type=int, help="Índice mostrado pelo comando list")
-    bridge.add_argument("--port", type=tcp_port, default=3240, metavar="1024-65535")
-    bridge.add_argument("--trace-audio", action="store_true", help="Registra contadores de USB Audio e háptica")
+    connect = commands.add_parser("connect", help="Gerencia automaticamente a conexão e a restauração do filtro")
+    app = commands.add_parser("app", help="Abre a janela do DSNative")
+    app.add_argument("--worker-exe", type=Path, help="Executável dedicado da ponte em builds de desenvolvimento")
+    worker = commands.add_parser("worker", help="Executa a ponte controlada pela janela")
+    for command, port in ((bridge, 3240), (connect, 0), (worker, 0)):
+        command.add_argument("--index", type=int, help="Índice mostrado pelo comando list")
+        command.add_argument("--port", type=tcp_port, default=port, metavar="1024-65535")
+        command.add_argument("--trace-audio", action="store_true", help="Registra contadores de USB Audio e háptica")
+        command.add_argument("--trace-log", type=Path, help="Também grava os contadores de áudio em um arquivo UTF-8")
+    diagnostic = commands.add_parser("diagnose", help="Verifica a bancada Windows e resume um registro de áudio")
+    diagnostic.add_argument("--port", type=tcp_port, default=3240, metavar="1024-65535")
+    diagnostic.add_argument("--trace-log", type=Path, help="Arquivo de contadores gerado por bridge --trace-log")
+    preview = commands.add_parser("preview", help="Abre a prévia navegável com dados simulados")
+    preview.add_argument("--print-url", action="store_true", help="Mostra o endereço local sem abrir o navegador")
     return parser.parse_args()
 
 
@@ -45,37 +64,102 @@ def select(pads, index, transport):
     return pads[index]
 
 
-async def bridge(hid, options, selected):
+async def bridge(hid, options, selected, managed=None, emit=None):
     device = VirtualDevice()
     server = LoopbackServer(device)
-    await server.start(options.port)
-    LOG.info("USB/IP em %s:%d | DualSense composto | HID e USB Audio", HOST, options.port)
+    port = await server.start(options.port)
+    LOG.info("USB/IP em %s:%d | DualSense composto | HID e USB Audio", HOST, port)
     timer = None
     period_set = False
+    audio_logger = LOG.getChild("audio")
+    handler = None
     try:
+        if options.trace_log is not None:
+            handler = logging.FileHandler(options.trace_log, encoding="utf-8")
+            handler.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+            audio_logger.addHandler(handler)
         timer = ctypes.WinDLL("winmm")
         period_set = timer.timeBeginPeriod(1) == 0
         async with asyncio.TaskGroup() as group:
             group.create_task(relay(hid, device, selected))
-            if options.trace_audio:
-                group.create_task(trace_audio(device))
+            if options.trace_audio or handler is not None:
+                audio_logger.info(TRACE_START)
+                group.create_task(trace_audio(device, audio_logger))
+            if managed is not None:
+                await managed.attach_when_ready(device, port, lambda phase: emit(Status(phase)) if emit else None)
+                if emit is not None:
+                    group.create_task(report_bridge(device, server, emit))
     finally:
+        if handler is not None:
+            audio_logger.removeHandler(handler)
+            handler.close()
         if period_set:
             timer.timeEndPeriod(1)
         await server.close()
 
 
-async def trace_audio(device):
+async def report_bridge(device, server, emit):
+    previous = None
+    while True:
+        ready = device.online and server.importer is not None
+        percent, charge = battery(device.latest) if ready else (None, None)
+        phase = Phase.READY if ready else Phase.USB_LOST if device.online else Phase.LINK_LOST
+        status = Status(phase, percent, charge == "charging", device.bt_audio_effects)
+        if status != previous:
+            emit(status)
+            previous = status
+        await asyncio.sleep(.25)
+
+
+def connect_windows(hid, options, emit=None, stopped=None):
+    app = Path(sys.executable)
+    source_runtime = sys.flags.isolated and app.name.casefold().startswith("dsnative")
+    if not getattr(sys, "frozen", False) and not source_runtime:
+        raise OSError("A conexão automática requer um executável dedicado do DSNative para o filtro de acesso.")
+    state_dir = Path(os.environ["LOCALAPPDATA"]) / "DSNative"
+    session = WindowsSession(WindowsTools.installed(), state_dir, app)
+    with connect_lock(state_dir):
+        session.recover()
+        try:
+            run = managed_bridge(hid, options, session, emit)
+            if stopped is not None:
+                run = supervise(run, stopped, emit)
+            asyncio.run(run, loop_factory=asyncio.SelectorEventLoop)
+        finally:
+            session.cleanup()
+
+
+async def managed_bridge(hid, options, session, emit=None):
+    waiting = False
+    if emit is not None:
+        emit(Status(Phase.WAITING))
+    while True:
+        pads = await asyncio.to_thread(enumerate_pads, hid)
+        connected = sum(pad.transport == BLUETOOTH for pad in pads)
+        if emit is not None and options.index is None and connected > 1:
+            raise OSError("Há mais de um DualSense conectado. Desligue os demais e clique em Conectar.")
+        if options.index is not None or connected:
+            controller = select(pads, options.index, BLUETOOTH)
+            break
+        if not waiting:
+            LOG.info("Ligue o DualSense e conecte-o ao Windows via Bluetooth.")
+            waiting = True
+        await asyncio.sleep(1)
+    if emit is not None:
+        emit(Status(Phase.FILTERING))
+    session.prepare(controller.path)
+    await bridge(hid, options, controller.path, session, emit)
+
+
+async def trace_audio(device, logger):
     while True:
         await asyncio.sleep(5)
-        LOG.info(
-            "áudio | alt OUT/IN=%d/%d | URBs OUT=%d pacotes OUT=%d quadros OUT=%d "
-            "pacotes IN silenciosos=%d | pico C3/C4=%d/%d | 0x32 enviados=%d com efeito=%d "
-            "descartes=%d | rumble HID=%d",
+        logger.info(
+            TRACE_LINE + " | perdas OUT=%d",
             device.audio_alt[1], device.audio_alt[2], device.audio_urbs, device.audio_packets,
             device.audio_frames, device.capture_packets, *device.actuator_peaks,
             device.bt_audio_reports, device.bt_audio_effects,
-            device.bt_audio_drops + device.haptics.drops, device.rumble_reports,
+            device.bt_audio_drops + device.haptics.drops, device.rumble_reports, device.audio_lost_packets,
         )
         device.actuator_peaks[:] = [0, 0]
 
@@ -86,12 +170,29 @@ def main():
         level=logging.DEBUG if options.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
     )
+    if options.command == "diagnose":
+        return diagnose(options.port, options.trace_log)
+    if options.command == "preview":
+        url = Path(__file__).with_name("preview").joinpath("index.html").resolve().as_uri()
+        if options.print_url or not webbrowser.open(url):
+            print(url)
+        return 0
+    if options.command == "app":
+        if sys.platform != "win32":
+            LOG.error("Abra a janela do controle no Windows 11.")
+            return 2
+        from .desktop import open_desktop
+
+        return open_desktop(options.worker_exe)
     if sys.platform != "win32":
         LOG.error("A interface HID deste protótipo requer Windows 11")
         return 2
     try:
         import hid
     except ImportError:
+        if options.command == "worker":
+            print(Status(Phase.ERROR, detail="A biblioteca HID está ausente neste build.").encode(), flush=True)
+            return 2
         LOG.error("Instale a dependência do requirements.txt")
         return 2
     try:
@@ -103,15 +204,28 @@ def main():
                 print("Nenhum DualSense detectado")
         elif options.command == "probe-usb":
             probe_wired(hid, select(enumerate_pads(hid), options.index, USB).path)
+        elif options.command == "connect":
+            connect_windows(hid, options)
+        elif options.command == "worker":
+            return run_worker(hid, options, connect_windows)
         else:
             selected = None
             if options.index is not None:
                 selected = select(enumerate_pads(hid), options.index, BLUETOOTH).path
-            asyncio.run(bridge(hid, options, selected))
+            # The Windows USB/IP client can reset its TCP connection while detaching.
+            # Selector sockets handle that reset without Proactor's shutdown callback error.
+            asyncio.run(bridge(hid, options, selected), loop_factory=asyncio.SelectorEventLoop)
     except KeyboardInterrupt:
         return 0
     except (OSError, ValueError) as error:
         LOG.error("%s", error)
+        return 1
+    except ExceptionGroup as error:
+        known, unexpected = error.split((OSError, ValueError))
+        if unexpected is not None:
+            raise unexpected
+        for item in known.exceptions:
+            LOG.error("%s", item)
         return 1
     return 0
 

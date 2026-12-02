@@ -2,7 +2,7 @@ import struct
 import unittest
 
 from dsnative.device import VirtualDevice
-from dsnative.haptics import HapticsStream
+from dsnative.haptics import PERIOD, HapticsStream
 from dsnative.hid_descriptor import REPORT_DESCRIPTOR
 from dsnative.reports import battery, bt_output, checksum, neutral_input, rumble_v2, usb_feature, usb_input
 
@@ -62,6 +62,16 @@ class ReportTests(unittest.TestCase):
         self.assertIsNone(stream.poll(now + 1, 0))
         stream.submit(frame * 512)
         self.assertEqual(stream.poll(now + 2, 0)[10], 0)
+
+    def test_late_output_uses_bounded_queue_without_back_to_back_reports(self):
+        stream = HapticsStream()
+        for amplitude in range(2, 9):
+            stream.submit(struct.pack("<hhhh", 0, 0, 256 * amplitude, 0) * 512)
+        self.assertEqual(stream.drops, 3)
+        self.assertEqual(stream.poll(2, 0)[13], 5)
+        self.assertEqual(stream.poll(2.1, 1)[13], 6)
+        self.assertIsNone(stream.poll(2.1 + PERIOD * 0.5, 2))
+        self.assertEqual(stream.poll(2.1 + PERIOD, 2)[13], 7)
 
     def test_usb_composite_descriptor_structure(self):
         device = VirtualDevice()
