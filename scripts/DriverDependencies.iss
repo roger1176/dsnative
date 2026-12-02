@@ -1,4 +1,34 @@
+type
+  TShellExecuteInfo = record
+    Size: DWORD;
+    Mask: ULONG;
+    Window: HWND;
+    Verb, FileName, Parameters, Directory: String;
+    ShowCommand: Integer;
+    Instance: HINSTANCE;
+    IDList: UINT_PTR;
+    ClassName: String;
+    ClassKey: HKEY;
+    HotKey: DWORD;
+    Icon, Process: THandle;
+  end;
+
+function ShellExecuteEx(var Info: TShellExecuteInfo): BOOL;
+  external 'ShellExecuteExW@shell32.dll stdcall setuponly';
+function WaitForSingleObject(Handle: THandle; Milliseconds: DWORD): DWORD;
+  external 'WaitForSingleObject@kernel32.dll stdcall setuponly';
+function GetExitCodeProcess(Process: THandle; var ExitCode: DWORD): BOOL;
+  external 'GetExitCodeProcess@kernel32.dll stdcall setuponly';
+function CloseHandle(Handle: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall setuponly';
+
 const
+  ShellKeepProcess = $00000040;
+  ShellNoAsync = $00000100;
+  ShellNoErrorUI = $00000400;
+  ProcessSignaled = 0;
+  WaitTimeout = 258;
+  DriverWaitMs = 120000;
   UsbipFile = 'USBip-0.9.8.1-x64.exe';
   UsbipUrl = 'https://github.com/vadimgrn/usbip-win2/releases/download/v.0.9.8.1/' + UsbipFile;
   UsbipHash = '38cad6d4432b52d5bb9409d9ad03b72fdffc4ada4cd3a48fbeca1a2752a8518a';
@@ -29,11 +59,45 @@ begin
     ExpandConstant('{cm:DriverDownloadTitle}'), ExpandConstant('{cm:DriverDownloadDetail}'), nil);
 end;
 
+function RunDriver(const Name, PackagePath, Arguments: String): DWORD;
+var
+  Info: TShellExecuteInfo;
+  WaitResult: DWORD;
+begin
+  { SHELLEXECUTEINFOW is 60 bytes in x86 Setup and 112 in native x64 Setup. }
+  if IsCurrentProcess64Bit then
+    Info.Size := 112
+  else
+    Info.Size := 60;
+  Info.Mask := ShellKeepProcess or ShellNoAsync or ShellNoErrorUI;
+  Info.Window := WizardForm.Handle;
+  Info.Verb := 'runas';
+  Info.FileName := PackagePath;
+  Info.Parameters := Arguments;
+  Info.Directory := ExpandConstant('{sys}');
+  Info.ShowCommand := SW_SHOWNORMAL;
+  if not ShellExecuteEx(Info) or (Info.Process = 0) then
+    RaiseException(FmtMessage(ExpandConstant('{cm:DriverLaunchFailed}'), [Name]));
+  try
+    WaitResult := WaitForSingleObject(Info.Process, DriverWaitMs);
+    if WaitResult = WaitTimeout then
+    begin
+      { Let the vendor finish or roll back its elevated transaction. }
+      Log('Driver timeout: ' + Name);
+      RaiseException(FmtMessage(ExpandConstant('{cm:DriverTimedOut}'), [Name]));
+    end;
+    if (WaitResult <> ProcessSignaled) or not GetExitCodeProcess(Info.Process, Result) then
+      RaiseException(FmtMessage(ExpandConstant('{cm:DriverWaitFailed}'), [Name]));
+  finally
+    CloseHandle(Info.Process);
+  end;
+end;
+
 procedure InstallDriver(const Name, FileName, Digest, Arguments: String);
 var
   PackagePath: String;
   PackageLock: TFileStream;
-  ExitCode: Integer;
+  ExitCode: DWORD;
 begin
   PackagePath := ExpandConstant('{tmp}\') + FileName;
   { Keep the verified executable read-only until its elevated process exits. }
@@ -42,9 +106,7 @@ begin
     if CompareText(GetSHA256OfFile(PackagePath), Digest) <> 0 then
       RaiseException(FmtMessage(ExpandConstant('{cm:DriverHashFailed}'), [Name]));
     Log('Installing official driver: ' + Name);
-    if not ShellExec('runas', PackagePath, Arguments, ExpandConstant('{sys}'),
-        SW_SHOWNORMAL, ewWaitUntilTerminated, ExitCode) then
-      RaiseException(FmtMessage(ExpandConstant('{cm:DriverLaunchFailed}'), [Name]));
+    ExitCode := RunDriver(Name, PackagePath, Arguments);
     Log(Format('%s installer exit code: %d', [Name, ExitCode]));
     if ExitCode = 3010 then
       DriversNeedRestart := True

@@ -38,6 +38,20 @@ class SetupTests(unittest.TestCase):
                 self.assertEqual(session.launch()["phase"], "error")
                 popen.assert_not_called()
 
+    def test_driver_timeout_requires_closing_before_retry(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            session = SetupSession(root / "engine.exe", root)
+            session._log.parent.mkdir()
+            session._log.write_text("2026-12-02 12:30:00.255   Driver timeout: HidHide\n", encoding="utf-8")
+            with patch("subprocess.run", return_value=Mock(returncode=7)) as run:
+                session._run()
+                state = session.install()
+            run.assert_called_once()
+            self.assertEqual(state["phase"], "driver_timeout")
+            self.assertIn("HidHide", state["error"])
+            self.assertTrue(session._can_close())
+
     def test_silent_install_preserves_engine_arguments_and_result(self):
         args = ["/VERYSILENT", "/NORESTART", "/DIR=C:\\Example Apps\\DSNative"]
         with patch("subprocess.run", return_value=Mock(returncode=3010)) as run:

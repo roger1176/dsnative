@@ -16,6 +16,7 @@ const screen = {
   installing: ["Instalando o DSNative", "A instalação pode levar alguns minutos. Autorize os drivers se o Windows solicitar.", "Instalando…"],
   installed: ["DSNative instalado", "Abra o app, conecte seu DualSense por Bluetooth e comece a jogar.", "Abrir DSNative"],
   restart: ["Instalação concluída", "Reinicie o Windows para finalizar a instalação dos drivers antes de abrir o DSNative.", "Concluir"],
+  driver_timeout: ["Instalação do driver pendente", "Feche o DSNative e aguarde o instalador oficial terminar. Reinicie o Windows se necessário antes de tentar novamente.", "Fechar"],
   error: ["Não foi possível instalar", "Confira a conexão e a autorização dos drivers. Você pode tentar novamente.", "Tentar novamente"],
 };
 let api;
@@ -41,7 +42,7 @@ function show(state) {
   if (currentPhase !== state.phase) {
     setCarouselRunning(state.phase === "installing");
     statusText.textContent = {ready: "Pronto para iniciar", installing: "Instalação em andamento…",
-      installed: "Concluído", restart: "Reinicialização necessária", error: "Instalação interrompida"}[state.phase];
+      installed: "Concluído", restart: "Reinicialização necessária", driver_timeout: "Driver pendente", error: "Instalação interrompida"}[state.phase];
     currentPhase = state.phase;
   }
 }
@@ -57,7 +58,7 @@ async function refresh() {
 
 primary.addEventListener("click", async () => {
   if (!api || primary.disabled) return;
-  if (currentPhase === "restart") {
+  if (currentPhase === "restart" || currentPhase === "driver_timeout") {
     api.close();
   } else if (currentPhase === "installed") {
     show(await api.launch());

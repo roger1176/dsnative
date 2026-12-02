@@ -44,6 +44,8 @@ class SetupSession:
                 "/RESTARTEXITCODE=3010", "/LANG=ptbr", f"/DIR={self._destination}", f"/LOG={self._log}",
             ], check=False).returncode
             if exit_code not in (0, 3010):
+                if self._show_driver_timeout():
+                    return
                 raise OSError(f"Instalação interrompida. Código {exit_code}.")
             if not (self._destination / "DSNative.exe").is_file():
                 raise OSError("O executável do DSNative não foi encontrado.")
@@ -54,6 +56,19 @@ class SetupSession:
         else:
             with self._lock:
                 self._phase = "restart" if exit_code == 3010 else "installed"
+
+    def _show_driver_timeout(self):
+        try:
+            log = self._log.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return False
+        for driver in ("usbip-win2", "HidHide"):
+            if any(line.endswith(f"Driver timeout: {driver}") for line in log.splitlines()):
+                with self._lock:
+                    self._phase = "driver_timeout"
+                    self._error = f"O instalador de {driver} excedeu o tempo de espera. Consulte {self._log}."
+                return True
+        return False
 
     def _can_close(self):
         with self._lock:

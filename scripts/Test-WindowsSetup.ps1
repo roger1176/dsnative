@@ -18,8 +18,8 @@ function Invoke-Installer {
     $label = Split-Path $Executable -Leaf
     Write-Host "Launching $label"
     $process = Start-Process -FilePath $Executable -ArgumentList $Arguments -PassThru
-    if (!$process.WaitForExit(90000)) {
-        throw "$label did not exit within 90 seconds."
+    if (!$process.WaitForExit(300000)) {
+        throw "$label did not exit within five minutes."
     }
     Write-Host "$label exited with $($process.ExitCode)"
     return $process.ExitCode
