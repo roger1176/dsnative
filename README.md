@@ -6,6 +6,8 @@ DSNative apresenta um DualSense Bluetooth ao Windows 11 e aos jogos como um disp
 
 ## Mockup da interface
 
+[Prévia interativa do instalador com carrossel e progresso simulado](scripts/installer-concept/index.html).
+
 ![Conceito da tela Visão geral do DSNative em tema escuro, com um DualSense conectado via Bluetooth, bateria em 78% e USB virtual ativo](docs/images/dsnative-mockup.png)
 
 Conceito visual da interface planejada para Windows 11. Os indicadores são ilustrativos.
