@@ -4,7 +4,6 @@ const title = document.querySelector("#setup-title");
 const detail = document.querySelector("#setup-detail");
 const destination = document.querySelector("#destination");
 const primary = document.querySelector("#primary");
-const cancel = document.querySelector("#cancel");
 const minimize = document.querySelector("#minimize");
 const close = document.querySelector("#close");
 const progress = document.querySelector("#progress");
@@ -13,7 +12,7 @@ const statusText = document.querySelector("#setup-status");
 const log = document.querySelector("#setup-log");
 const version = document.querySelector("#version");
 const screen = {
-  ready: ["Instalar DSNative", "Use seu DualSense por Bluetooth com USB virtual e háptica nativa em jogos compatíveis.", "Instalar"],
+  ready: ["Instalar DSNative", "O Windows pode pedir autorização para instalar os drivers usbip-win2 e HidHide.", "Instalar"],
   installing: ["Instalando o DSNative", "A instalação pode levar alguns minutos. Autorize os drivers se o Windows solicitar.", "Instalando…"],
   installed: ["DSNative instalado", "Abra o app, conecte seu DualSense por Bluetooth e comece a jogar.", "Abrir DSNative"],
   restart: ["Instalação concluída", "Reinicie o Windows para finalizar a instalação dos drivers antes de abrir o DSNative.", "Concluir"],
@@ -31,15 +30,18 @@ function show(state) {
   destination.textContent = state.destination;
   version.textContent = `v${state.version}`;
   preview.hidden = state.phase !== "ready";
-  progress.hidden = state.phase !== "installing";
+  const done = state.phase === "installed" || state.phase === "restart";
+  document.body.dataset.mode = done ? "done" : state.phase;
+  if (state.phase === "installing") progress.removeAttribute("value");
+  else progress.value = done ? 1 : 0;
   log.hidden = !state.error;
   log.textContent = state.error;
   primary.disabled = state.phase === "installing";
-  cancel.disabled = primary.disabled;
   close.disabled = primary.disabled;
-  cancel.textContent = state.phase === "installed" || state.phase === "restart" ? "Fechar" : "Cancelar";
   if (currentPhase !== state.phase) {
-    statusText.textContent = heading;
+    setCarouselRunning(state.phase === "installing");
+    statusText.textContent = {ready: "Pronto para iniciar", installing: "Instalação em andamento…",
+      installed: "Concluído", restart: "Reinicialização necessária", error: "Instalação interrompida"}[state.phase];
     currentPhase = state.phase;
   }
 }
@@ -64,7 +66,7 @@ primary.addEventListener("click", async () => {
     show(await api.install());
   }
 });
-for (const control of [cancel, close]) control.addEventListener("click", () => api?.close());
+close.addEventListener("click", () => api?.close());
 minimize.addEventListener("click", () => api?.minimize());
 window.addEventListener("pywebviewready", () => {
   api = window.pywebview.api;

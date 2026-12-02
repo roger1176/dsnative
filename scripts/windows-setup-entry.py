@@ -107,7 +107,10 @@ def open_setup(root, engine, check_renderer=False):
                     document.querySelectorAll('.window-control').length === 2 &&
                     document.querySelector('#primary')?.disabled === false &&
                     document.querySelector('#version')?.textContent.startsWith('v') &&
-                    document.querySelector('.setup-art img')?.naturalWidth === 492
+                    document.querySelector('.pad')?.naturalWidth === 516 &&
+                    document.querySelectorAll('.slide').length === 4 &&
+                    (document.querySelector('[aria-controls=haptics]').click(),
+                     document.querySelector('#haptics').hidden === false)
                 """):
                     verified.append(True)
                     break

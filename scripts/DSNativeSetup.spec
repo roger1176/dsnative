@@ -11,7 +11,8 @@ app = Analysis(
     datas=[
         (str(installer), "scripts/installer"),
         (str(root / "build/windows/installer/DSNative.InstallEngine.exe"), "scripts/installer"),
-        (str(root / "dsnative/preview/preview.css"), "dsnative/preview"),
+        *((str(scripts / "installer-concept" / asset), "scripts/installer-concept")
+          for asset in ("carousel.js", "controller.png", "concept.css")),
     ],
 )
 modules = PYZ(app.pure)
