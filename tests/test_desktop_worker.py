@@ -93,10 +93,12 @@ class DesktopSessionTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             session = DesktopSession(None, Path(directory) / "profiles.json")
             self.assertIsNone(session.snapshot()["update_available"])
+            self.assertIsNone(session.snapshot()["update_url"])
             with patch("dsnative.desktop.check_for_update", return_value="0.2.0"):
                 session._look_for_update()
             snapshot = session.snapshot()
             self.assertEqual(snapshot["update_available"], "0.2.0")
+            self.assertEqual(snapshot["update_url"], "https://github.com/roger1176/dsnative/releases/tag/v0.2.0")
             self.assertEqual(snapshot["phase"], "stopped")
 
     def test_live_connection_metrics_remain_distinct_and_stop_waits_for_exit(self):

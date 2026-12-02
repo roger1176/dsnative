@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 from urllib.error import URLError
 
-from dsnative.updates import INSTALLER, check_for_update, newer_release
+from dsnative.updates import INSTALLER, check_for_update, newer_release, release_page
 
 
 def release(tag, *, draft=False, asset=INSTALLER, state="uploaded"):
@@ -18,6 +18,7 @@ class UpdateTests(unittest.TestCase):
             release("v9.0.0", draft=True),
             release("v8.0.0", asset="Source.zip"),
             release("v7.0.0", state="new"),
+            release("6.0.0"),
             release("v0.10.0"),
             release("v0.9.0"),
         ]
@@ -27,6 +28,11 @@ class UpdateTests(unittest.TestCase):
         releases = [release("v0.1.0"), release("v0.0.9"), release("experimental"), release({"bad": 2})]
         self.assertIsNone(newer_release(releases, "0.1.0"))
         self.assertIsNone(newer_release({"message": "unavailable"}, "0.1.0"))
+
+    def test_opens_the_canonical_release_page_and_ignores_invalid_versions(self):
+        self.assertEqual(release_page("0.10.0"), "https://github.com/roger1176/dsnative/releases/tag/v0.10.0")
+        self.assertIsNone(release_page("https://example.com/download"))
+        self.assertIsNone(release_page(None))
 
     @patch("dsnative.updates.urlopen")
     def test_checks_official_repository_with_bounded_connection_timeout(self, open_url):

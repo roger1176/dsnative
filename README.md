@@ -54,7 +54,7 @@ Emparelhe um DualSense padrão por Bluetooth e clique em **Conectar**. Com dois 
 
 A janela fixa de 1100 × 780 usa o layout da prévia HTML. A **Visão geral** mostra a atividade de háptica nativa. Em **Feedback háptico**, os comandos de vibração convencional aparecem em um gráfico separado. Os gráficos acompanham os últimos 60 segundos da sessão.
 
-Ao abrir, o app consulta as releases do DSNative no GitHub em segundo plano. Se houver um instalador mais novo, a barra mostra o número da versão. O aviso é informativo e o app funciona offline.
+Ao abrir, o app consulta as releases do DSNative no GitHub em segundo plano. Se houver um instalador mais novo, a barra mostra o número da versão e o link **Ver versão e baixar**, que abre a página oficial no navegador. O download é manual e o app funciona offline.
 
 ## Bancada Windows 11 x64
 

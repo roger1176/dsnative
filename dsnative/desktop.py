@@ -13,7 +13,7 @@ from time import monotonic, sleep
 from . import __version__
 from .profiles import load_profiles, save_profile
 from .session_status import Phase, Status
-from .updates import check_for_update
+from .updates import check_for_update, release_page
 
 
 COPY = {
@@ -153,6 +153,7 @@ class DesktopSession:
                 and status.phase in (Phase.READY, Phase.CONFIRMED),
             "active_name": name, "notice": self._notice,
             "installed_version": __version__, "update_available": self._update_available,
+            "update_url": release_page(self._update_available),
         }
 
     def _look_for_update(self):
@@ -263,6 +264,7 @@ class DesktopSession:
 def open_desktop(worker_exe, check_renderer=False):
     import webview
 
+    webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
     profiles = Path(os.environ["LOCALAPPDATA"]) / "DSNative" / "profiles.json"
     session = DesktopSession(worker_exe, profiles)
     page = Path(__file__).with_name("preview") / "app.html"

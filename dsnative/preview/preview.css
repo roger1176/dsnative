@@ -56,6 +56,8 @@ main { min-width: 0; }
 .toolbar { min-height: 67px; padding: 12px clamp(22px, 4vw, 58px); border-bottom: 1px solid var(--edge); display: flex; justify-content: space-between; gap: 10px; align-items: center; background: var(--sidebar); }
 .toolbar-actions { display: flex; gap: 12px; align-items: center; }
 .update-notice { color: var(--accent); background: var(--active); padding: 6px 10px; border-radius: 8px; font-size: 13px; }
+.update-notice:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 11px; }
+.update-notice a { font-weight: 650; text-underline-offset: 3px; }
 .light-chip { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; }
 .light-chip .dot { margin: 0; flex: 0 0 8px; background: var(--led, var(--edge)); }
 .light-stage { align-items: center; gap: clamp(12px, 3vw, 26px); display: grid; grid-template-columns: minmax(102px, 1.15fr) minmax(0, 1fr); width: min(660px, calc(100% - 44px)); margin: 16px auto 0; padding: 13px 19px 13px 12px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--surface); }

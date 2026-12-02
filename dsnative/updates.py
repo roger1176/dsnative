@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 from . import __version__
 
 RELEASES = "https://api.github.com/repos/roger1176/dsnative/releases?per_page=20"
+RELEASE_PAGE = "https://github.com/roger1176/dsnative/releases/tag/"
 INSTALLER = "DSNative-Setup-Windows-x64.exe"
 VERSION_TAG = re.compile(r"v?(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})")
 MAX_RESPONSE = 1024 * 1024
@@ -18,6 +19,11 @@ def version_parts(value):
     return tuple(map(int, match.groups())) if match else None
 
 
+def release_page(version):
+    parts = version_parts(version)
+    return RELEASE_PAGE + "v" + ".".join(map(str, parts)) if parts is not None else None
+
+
 def newer_release(releases, installed=__version__):
     current = version_parts(installed)
     if current is None or not isinstance(releases, list):
@@ -26,7 +32,8 @@ def newer_release(releases, installed=__version__):
     for release in releases:
         if not isinstance(release, dict) or release.get("draft") is not False:
             continue
-        version = version_parts(release.get("tag_name"))
+        tag = release.get("tag_name")
+        version = version_parts(tag) if isinstance(tag, str) and tag.startswith("v") else None
         assets = release.get("assets")
         if version is None or version <= newest or not isinstance(assets, list):
             continue

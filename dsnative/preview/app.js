@@ -5,6 +5,8 @@ const navigation = document.querySelector("#navigation");
 const theme = document.querySelector("#theme");
 const announcement = document.querySelector("#announcement");
 const updateNotice = document.querySelector("#update-notice");
+const updateVersion = document.querySelector("#update-version");
+const updateLink = document.querySelector("#update-link");
 const stage = document.querySelector("#light-stage");
 const charts = window.DSNativeCharts;
 const model = new window.DSNativeControllerPreview(
@@ -180,10 +182,12 @@ function render(force = false) {
   }
   document.querySelector("#light-label").textContent = state.title;
   document.querySelector("#light-chip").style.setProperty("--led", isReady() ? "var(--good)" : "var(--edge)");
-  const update = state.update_available ? `Nova versão disponível · v${state.update_available}` : "";
-  if (updateNotice.textContent !== update) {
+  const update = state.update_available && state.update_url ? `Nova versão disponível · v${state.update_available}` : "";
+  if (updateVersion.textContent !== update) {
     updateNotice.hidden = !update;
-    updateNotice.textContent = update;
+    updateVersion.textContent = update;
+    if (update) updateLink.href = state.update_url;
+    else updateLink.removeAttribute("href");
   }
   refreshModel(route);
   charts.paint(content, monitor, isReady());

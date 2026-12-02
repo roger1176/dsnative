@@ -110,6 +110,36 @@ test("the mockup places native activity below the overview cards and separates r
   assert.match(app.html(), /data-chart="haptics"[\s\S]*data-chart="rumble"/);
 });
 
+test("desktop update notice exposes a link only when a release is available", () => {
+  const appSource = fs.readFileSync(path.join(__dirname, "../dsnative/preview/app.js"), "utf8");
+  const elements = new Map();
+  const document = {
+    querySelector(selector) {
+      if (!elements.has(selector)) elements.set(selector, {
+        textContent: "", hidden: true, style: { setProperty() {} },
+        addEventListener() {}, querySelectorAll() { return []; },
+        removeAttribute(name) { delete this[name]; },
+      });
+      return elements.get(selector);
+    },
+  };
+  const window = {
+    addEventListener() {}, DSNativeControllerPreview: class {},
+    DSNativeCharts: { panel() { return ""; }, paint() {} },
+  };
+  const context = vm.createContext({ document, window, location: { hash: "" } });
+  vm.runInContext(navigation + appSource, context);
+  assert.equal(document.querySelector("#update-notice").hidden, true);
+  vm.runInContext(`Object.assign(state, {
+    update_available: "0.2.0", update_url: "https://github.com/roger1176/dsnative/releases/tag/v0.2.0"
+  }); render();`, context);
+  assert.equal(document.querySelector("#update-notice").hidden, false);
+  assert.equal(document.querySelector("#update-link").href, "https://github.com/roger1176/dsnative/releases/tag/v0.2.0");
+  vm.runInContext("state.update_available = null; render();", context);
+  assert.equal(document.querySelector("#update-notice").hidden, true);
+  assert.equal(document.querySelector("#update-link").href, undefined);
+});
+
 test("all nine navigation entries render their own view", () => {
   const app = simulate();
   const headings = [
