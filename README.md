@@ -34,6 +34,8 @@ O código portátil pode ser verificado no macOS, Linux ou Windows via `python -
 
 Com Node.js disponível, `node --test tests/test_preview.cjs` verifica navegação e interações simuladas.
 
+O [GitHub Actions](https://github.com/roger1176/dsnative/actions/workflows/tests.yml) roda as suítes Python no Windows e no macOS e os testes da prévia HTML no Linux.
+
 A licença do código do DSNative será definida antes de uma distribuição pública. Os descritores HID e USB Audio trazem seu [aviso de terceiros](THIRD-PARTY-NOTICES.md).
 
 ## Pacote e instalador para Windows 11 x64
