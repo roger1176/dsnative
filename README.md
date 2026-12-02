@@ -2,7 +2,7 @@
 
 Use um DualSense padrão por Bluetooth em jogos de Windows 11 x64 que enviam efeitos ao controle por USB. O DSNative apresenta ao jogo um único dispositivo USB virtual com HID e USB Audio. Ele lê os canais de áudio háptico enviados pelo jogo e os encaminha aos atuadores do controle por Bluetooth. A vibração convencional e os gatilhos percorrem o caminho HID.
 
-**[Baixar o instalador para Windows 11 x64](https://github.com/roger1176/dsnative/releases/download/v0.2.0/DSNative-Setup-Windows-x64.exe)** · [Arquivos e somas SHA-256 da v0.2.0](https://github.com/roger1176/dsnative/releases/tag/v0.2.0)
+**[Baixar o instalador para Windows 11 x64](https://github.com/roger1176/dsnative/releases/download/v0.2.1/DSNative-Setup-Windows-x64.exe)** · [Arquivos e somas SHA-256 da v0.2.1](https://github.com/roger1176/dsnative/releases/tag/v0.2.1)
 
 ## Primeira conexão
 
@@ -11,7 +11,7 @@ Use um DualSense padrão por Bluetooth em jogos de Windows 11 x64 que enviam efe
 3. Abra o DSNative pelo menu Iniciar. Em **Adicionar controle**, aperte **X** no controle cujo LED branco estiver piscando e salve um nome para o perfil.
 4. Selecione o perfil e clique em **Conectar**. Aguarde a indicação de USB virtual ativo antes de abrir o jogo. Mantenha seus fones ou alto-falantes como saída padrão do Windows e do jogo.
 
-Em duas execuções da v0.2.0 numa VM limpa, a instalação excedeu 90 segundos ao registrar o atualizador do HidHide. Se o instalador ficar nessa etapa, prepare o HidHide pelo instalador oficial e reinicie se solicitado. Depois execute o DSNative novamente. [HidHide oficial](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0) · [Teste em VM](https://github.com/roger1176/dsnative/actions/runs/46932491232)
+Se o instalador do HidHide ficar pendente por dois minutos, o DSNative mostra uma mensagem de recuperação. Feche a janela do DSNative e aguarde o instalador oficial terminar. Se ele continuar travado, reinicie o Windows, instale o HidHide pelo pacote oficial e tente novamente. [HidHide oficial](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0)
 
 ## Interface do aplicativo
 
