@@ -11,6 +11,8 @@ Use um DualSense padrão por Bluetooth em jogos de Windows 11 x64 que enviam efe
 3. Abra o DSNative pelo menu Iniciar. Em **Adicionar controle**, aperte **X** no controle cujo LED branco estiver piscando e salve um nome para o perfil.
 4. Selecione o perfil e clique em **Conectar**. Aguarde a indicação de USB virtual ativo antes de abrir o jogo. Mantenha seus fones ou alto-falantes como saída padrão do Windows e do jogo.
 
+Em duas execuções da v0.2.0 numa VM limpa, a instalação excedeu 90 segundos ao registrar o atualizador do HidHide. Se o instalador ficar nessa etapa, prepare o HidHide pelo instalador oficial e reinicie se solicitado. Depois execute o DSNative novamente. [HidHide oficial](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0) · [Teste em VM](https://github.com/roger1176/dsnative/actions/runs/46932491232)
+
 ## Interface do aplicativo
 
 ![Janela do DSNative no Windows, na tela Visão geral, com o controle desconectado](docs/images/dsnative-windows.png)
