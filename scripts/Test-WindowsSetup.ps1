@@ -51,6 +51,7 @@ foreach ($attempt in 1, 2) {
     $log = Join-Path $work "setup-$attempt.log"
     try {
         $code = Invoke-Installer $setup ($silent + @('/RESTARTEXITCODE=3010', ('/DIR="' + $target + '"'), ('/LOG="' + $log + '"')))
+        if ($code -notin @(0, 3010) -or !(Test-Path $bridge)) { throw "DSNative setup failed ($code)." }
     } catch {
         if (Test-Path $log) {
             Get-Content $log -Tail 25 | Write-Host
@@ -60,11 +61,12 @@ foreach ($attempt in 1, 2) {
                 if (Test-Path -LiteralPath $msiPath) { Get-Content -LiteralPath $msiPath -Tail 30 | Write-Host }
             }
         }
+        Get-Process 'nefarius_HidHide_Updater', 'msiexec' -ErrorAction SilentlyContinue |
+            Select-Object Name, Id, SessionId, MainWindowTitle | Format-Table | Out-String | Write-Host
         throw
     }
     $driverLog = Select-String -Path $log -Pattern 'Installing official driver|installer exit code|Driver preparation failed'
     $driverLog | ForEach-Object { Write-Host $_.Line }
-    if ($code -notin @(0, 3010) -or !(Test-Path $bridge)) { throw "DSNative setup failed ($code)." }
     if ($attempt -eq 1 -and @($driverLog | Where-Object Line -Match 'Installing official driver').Count -ne 2) {
         throw 'Setup did not launch both verified driver installers.'
     }
