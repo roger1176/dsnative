@@ -19,9 +19,9 @@ O botão **X** recolhe o DSNative para a bandeja do Windows e mantém a conexão
 
 ## Interface do aplicativo
 
-![Janela do DSNative no Windows, na tela Visão geral, com o controle desconectado](docs/images/dsnative-windows.png)
+![Janela do DSNative no Windows, na tela Dispositivos, sem controles conectados](docs/images/dsnative-windows.png)
 
-Captura do executável da v0.2.0 em uma VM Windows sem controle físico. No código atual, a Home lista os DualSense conectados por Bluetooth. Abra um card para ver a bateria disponível, ativar o USB virtual e acessar ajustes de botões, analógicos, gatilhos, háptica, iluminação e perfis do dispositivo. O painel **Diagnóstico** acompanha a conexão e mostra os gráficos separados de háptica nativa e vibração convencional dos últimos 60 segundos.
+Captura da v0.3.0 em uma VM Windows sem controle físico. Em uma sessão com hardware, a Home lista os DualSense conectados por Bluetooth. Abra um card para ver a bateria disponível, ativar o USB virtual e acessar ajustes de botões, analógicos, gatilhos, háptica, iluminação e perfis do dispositivo. O painel **Diagnóstico** acompanha a conexão e mostra os gráficos separados de háptica nativa e vibração convencional dos últimos 60 segundos.
 
 ## O que foi validado
 
