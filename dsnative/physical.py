@@ -152,6 +152,30 @@ def stop_effects(vibration_v2):
     return bytes(command)
 
 
+def restore_test_output(effect, previous, vibration_v2):
+    """Release the tested output or restore its last command from the game."""
+    report = bytearray(48)
+    report[0] = 2
+    if effect == "identify":
+        report[2] = 4
+        if previous is not None and previous[2] & 4:
+            report[45:48] = previous[45:48]
+    elif effect == "rumble":
+        report[1] = 2 if vibration_v2 else 3
+        if vibration_v2:
+            report[39] = 4
+        if previous is not None and previous[1] & 2:
+            report[1] |= previous[1] & 1
+            report[3:5] = previous[3:5]
+            report[39] |= previous[39] & 4
+    else:
+        mask, offset = (8, 22) if effect == "left" else (4, 11)
+        report[1] = mask
+        if previous is not None and previous[1] & mask:
+            report[offset:offset + 11] = previous[offset:offset + 11]
+    return report
+
+
 def write_report(handle, report):
     # HIDAPI on Windows pads short writes to the maximum output-report size.
     if handle.write(report) < len(report):
@@ -202,7 +226,7 @@ async def physical_session(hid, device, path, io):
     effect_until = 0
     test_next = 0
     test_counter = 0
-    last_game_output = None
+    last_game_outputs = {}
     custom_output = options is not None and (
         options["color"] is not None or any(t["mode"] != "game" for t in options["triggers"].values())
     )
@@ -225,9 +249,13 @@ async def physical_session(hid, device, path, io):
                         await send(bt_output(stop_effects(rumble), sequence, rumble))
                     had_outputs = False
                     usb_generation = device.usb_generation
+                    last_game_outputs.clear()
                 if not device.outputs.empty():
                     report = device.outputs.get_nowait()
-                    last_game_output = report
+                    for key, valid in (("rumble", report[1] & 2), ("left", report[1] & 8),
+                                       ("right", report[1] & 4), ("identify", report[2] & 4)):
+                        if valid:
+                            last_game_outputs[key] = report
                     if custom_output:
                         report = apply_output(report, options)
                     if need_lightbar and report[2] & 4:
@@ -264,9 +292,7 @@ async def physical_session(hid, device, path, io):
                     if effect == "haptics" and not device.haptics.active:
                         await send(encode_haptics(SILENCE, sequence, test_counter))
                     elif effect != "haptics":
-                        restore = bytearray(last_game_output or stop_effects(rumble))
-                        if effect == "identify":
-                            restore[2] |= 4
+                        restore = restore_test_output(effect, last_game_outputs.get(effect), rumble)
                         restore = apply_output(restore, options) if custom_output else restore
                         await send(bt_output(restore, sequence, rumble))
                     effect = ""

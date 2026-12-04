@@ -5,6 +5,7 @@ from dsnative.device import VirtualDevice
 from dsnative.device_options import apply_input, apply_output, settings
 from dsnative.haptics import PERIOD, HapticsStream
 from dsnative.hid_descriptor import REPORT_DESCRIPTOR
+from dsnative.physical import restore_test_output
 from dsnative.reports import battery, bt_output, checksum, neutral_input, rumble_v2, usb_feature, usb_input
 
 
@@ -31,6 +32,17 @@ class ReportTests(unittest.TestCase):
         self.assertEqual(result[11:14], bytes((1, 48, 45)))
         self.assertEqual(result[22:45], report[22:45])
         self.assertEqual(result[45:48], bytes((128, 64, 24)))
+
+    def test_trigger_preview_restores_only_the_tested_side(self):
+        game = bytearray(48)
+        game[1] = 12
+        game[11:14] = bytes((1, 10, 20))
+        game[22:25] = bytes((1, 50, 60))
+        restored = restore_test_output("left", game, False)
+        self.assertEqual(restored[1], 8)
+        self.assertEqual(restored[11:22], bytes(11))
+        self.assertEqual(restored[22:25], bytes((1, 50, 60)))
+        self.assertEqual(restore_test_output("left", None, False)[22:33], bytes(11))
 
     def test_input_preserves_gamepad_touch_motion_and_battery_bytes(self):
         body = bytes((0x31, 0x00)) + bytes(range(72))

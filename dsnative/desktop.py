@@ -459,25 +459,22 @@ def open_desktop(worker_exe, check_renderer=False):
                     def verify_tray():
                         tray = session._tray
                         if tray is None or not tray.Visible:
-                            failures.append(RuntimeError("Ícone da bandeja indisponível."))
-                            return
+                            raise RuntimeError("Ícone da bandeja indisponível.")
                         form = window.native
                         form.Close()
                         if form.Visible or form.IsDisposed:
-                            failures.append(RuntimeError("O X não recolheu a janela para a bandeja."))
-                            return
+                            raise RuntimeError("O X não recolheu a janela para a bandeja.")
                         tray.ContextMenuStrip.Items[0].PerformClick()
                         if not form.Visible:
-                            failures.append(RuntimeError("O menu da bandeja não reabriu a janela."))
-                            return
+                            raise RuntimeError("O menu da bandeja não reabriu a janela.")
                         tray.ContextMenuStrip.Items[1].PerformClick()
                         if not session._allow_close:
-                            failures.append(RuntimeError("O menu Sair não encerrou o DSNative."))
+                            raise RuntimeError("O menu Sair não encerrou o DSNative.")
 
                     window.native.Invoke(Action(verify_tray))
                     return
                 sleep(.2)
-            raise RuntimeError("A janela não exibiu o painel, a ação de conexão e o estado real da ponte.")
+            raise RuntimeError("A janela não exibiu a Home de dispositivos e o botão de cadastro.")
         except Exception as error:
             failures.append(error)
             logging.getLogger(__name__).error("%s", error)
