@@ -4,6 +4,14 @@ Use um DualSense padrão por Bluetooth em jogos de Windows 11 x64 que enviam efe
 
 **[Baixar o instalador para Windows 11 x64](https://github.com/roger1176/dsnative/releases/download/v0.3.0/DSNative-Setup-Windows-x64.exe)** · [Arquivos e somas SHA-256 da v0.3.0](https://github.com/roger1176/dsnative/releases/tag/v0.3.0)
 
+## Mudanças na v0.3.0
+
+- **Adicionado** — painel de dispositivos Bluetooth, desenho clicável do DualSense, perfis por controle e menu na bandeja do Windows.
+- **Removido** — a antiga Visão geral de um único controle e a navegação lateral global. Os ajustes e diagnósticos agora ficam dentro da página de cada dispositivo.
+- **Corrigido** — o cadastro avisa quando encontra um controle já cadastrado e permite ativar o USB virtual sem refazer o cadastro.
+
+A instalação em VM Windows limpa, a janela e o menu da bandeja passaram nos testes automatizados. Os novos ajustes e a reconexão ainda aguardam validação com um DualSense físico. [Notas completas da v0.3.0](https://github.com/roger1176/dsnative/releases/tag/v0.3.0) · [Testes](https://github.com/roger1176/dsnative/actions/runs/47415845139)
+
 ## Primeira conexão
 
 1. Emparelhe o DualSense nas configurações de Bluetooth do Windows e deixe o cabo desconectado.
