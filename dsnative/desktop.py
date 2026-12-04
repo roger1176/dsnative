@@ -443,7 +443,7 @@ def open_desktop(worker_exe, check_renderer=False):
 
     def verify_window():
         try:
-            if not window.events.loaded.wait(20):
+            if not window.events.loaded.wait(60):
                 raise RuntimeError("A interface HTML não terminou de carregar.")
             deadline = monotonic() + 12
             while monotonic() < deadline:
