@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-108 -68 1752 1160" fill="none">
+  <title>Vista frontal do DualSense</title>
+  <defs>
+    <pattern id="dots" x="-108" y="-68" width="47" height="47" patternUnits="userSpaceOnUse">
+      <circle cx="23" cy="23" r="2.3" fill="#507096" opacity=".43"/>
+    </pattern>
+    <radialGradient id="dot-fade">
+      <stop offset=".28" stop-color="white"/>
+      <stop offset=".65" stop-color="white" stop-opacity=".65"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="dot-mask" maskContentUnits="objectBoundingBox">
+      <rect width="1" height="1" fill="url(#dot-fade)"/>
+    </mask>
+    <path id="body" d="M768 70c122 0 202 4 257 11 19 3 26 9 42 10 16 0 29-17 53-16 70 4 172 28 211 44 11 5 15 13 23 28 82 147 153 369 158 555 5 135-21 231-77 274-31 24-84 32-121 24-42-13-83-91-125-174-32-64-57-120-108-138-31-11-65 1-105 2H560c-40-1-74-13-105-2-51 18-76 74-108 138-42 83-83 161-125 174-37 8-90 0-121-24-56-43-82-139-77-274 5-186 76-408 158-555 8-15 12-23 23-28 39-16 141-40 211-44 24-1 37 16 53 16 16-1 23-7 42-10 55-7 135-11 257-11Z"/>
+    <clipPath id="body-clip"><use href="#body"/></clipPath>
+    <path id="grip" d="M461 88c1 32 17 112 29 164 13 57 21 89-10 128-70 87-116 149-175 268-56 115-91 207-131 324-5 15-13 26-24 29"/>
+    <path id="trigger" d="M215 116c4-17 6-34 19-45 47-39 120-41 169-24 15 5 20 14 23 32m-198 4c50-22 119-33 180-28"/>
+    <path id="dpad" d="M267 230q-2-33 31-36h28q32 3 30 36l-5 31q-2 14-12 24l-16 15q-12 10-23 0l-17-15q-10-10-12-24Z"/>
+    <g id="stick">
+      <circle r="112" stroke="#55789f" stroke-width="3"/>
+      <circle r="99" fill="#142940" stroke="#9fbedf" stroke-width="5"/>
+      <circle r="82" fill="#15263b" stroke="#6688ae" stroke-width="3"/>
+      <circle r="62" stroke="#6486ae" stroke-width="2" stroke-dasharray="4 6"/>
+    </g>
+  </defs>
+  <rect x="-108" y="-68" width="1752" height="1160" rx="48" fill="url(#dots)" mask="url(#dot-mask)"/>
+  <g fill="#101b2d" stroke="#87acd5" stroke-width="5" stroke-linecap="round">
+    <use href="#trigger"/>
+    <use href="#trigger" transform="translate(1536) scale(-1 1)"/>
+  </g>
+  <use href="#body" fill="#101e32"/>
+  <g clip-path="url(#body-clip)">
+    <path d="M461 88c1 32 17 112 29 164 13 57 21 89-10 128-70 87-116 149-175 268-56 115-91 207-131 324-5 15-13 26-24 29l64 54h1108l64-54c-11-3-19-14-24-29-40-117-75-209-131-324-59-119-105-181-175-268-31-39-23-71-10-128 12-52 28-132 29-164Z" fill="#0a1424"/>
+    <g stroke="#8cb4dd" stroke-width="3">
+      <use href="#grip"/>
+      <use href="#grip" transform="translate(1536) scale(-1 1)"/>
+    </g>
+  </g>
+  <use href="#body" stroke="#9cb7d8" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M484 98c13-21 119-27 284-27s271 6 284 27c12 12 6 35-1 65l-39 145c-15 49-36 76-80 76H604c-44 0-65-27-80-76l-39-145c-7-30-13-53-1-65Z" fill="#132339" stroke="#adc9e9" stroke-width="5"/>
+  <path d="M465 105c-4 15 8 54 16 86l36 135m554-221c4 15-8 54-16 86l-36 135" stroke="#7eb6ff" stroke-width="5" stroke-linecap="round"/>
+  <g fill="#101e32" stroke="#9fbedf" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#dpad"/>
+    <use href="#dpad" transform="rotate(-90 312 321)"/>
+    <use href="#dpad" transform="rotate(90 312 321)"/>
+    <use href="#dpad" transform="rotate(180 312 321)"/>
+    <circle cx="1230" cy="215" r="51"/><circle cx="1336" cy="320" r="51"/>
+    <circle cx="1230" cy="427" r="51"/><circle cx="1122" cy="320" r="51"/>
+    <rect x="411" y="135" width="32" height="65" rx="16" transform="rotate(-14 427 168)"/>
+    <rect x="1093" y="135" width="32" height="65" rx="16" transform="rotate(14 1109 168)"/>
+  </g>
+  <g stroke="#a6c4e9" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m1206 230 24-41 24 41Zm-103 70h38v39h-38Zm110 110 34 34m0-34-34 34"/>
+    <circle cx="1336" cy="320" r="22"/>
+  </g>
+  <use href="#stick" x="536" y="540"/>
+  <use href="#stick" x="1000" y="540"/>
+  <g fill="#6f93bb">
+    <circle cx="713" cy="416" r="5"/><circle cx="740" cy="416" r="5"/><circle cx="768" cy="416" r="5"/><circle cx="795" cy="416" r="5"/><circle cx="822" cy="416" r="5"/>
+    <circle cx="726" cy="437" r="5"/><circle cx="753" cy="437" r="5"/><circle cx="781" cy="437" r="5"/><circle cx="808" cy="437" r="5"/>
+  </g>
+  <circle cx="768" cy="521" r="32" fill="#101b2d" stroke="#9fbedf" stroke-width="4"/>
+  <path d="M768 507v27m-14-13h28" stroke="#8eb7e4" stroke-width="4" stroke-linecap="round"/>
+  <rect x="735" y="598" width="66" height="20" rx="10" fill="#101b2d" stroke="#6688ae" stroke-width="3"/>
+</svg>

@@ -110,7 +110,7 @@ test("the mockup places native activity below the overview cards and separates r
   assert.match(app.html(), /data-chart="haptics"[\s\S]*data-chart="rumble"/);
 });
 
-test("desktop update notice exposes a link only when a release is available", () => {
+test("desktop exposes release links and previously saved controllers", () => {
   const appSource = fs.readFileSync(path.join(__dirname, "../dsnative/preview/app.js"), "utf8");
   const elements = new Map();
   const document = {
@@ -118,13 +118,14 @@ test("desktop update notice exposes a link only when a release is available", ()
       if (!elements.has(selector)) elements.set(selector, {
         textContent: "", hidden: true, style: { setProperty() {} },
         addEventListener() {}, querySelectorAll() { return []; },
+        setAttribute(name, value) { this[name] = value; },
         removeAttribute(name) { delete this[name]; },
       });
       return elements.get(selector);
     },
   };
   const window = {
-    addEventListener() {}, DSNativeControllerPreview: class {},
+    addEventListener() {}, DSNativeControllerPreview: class { show() {} },
     DSNativeCharts: { panel() { return ""; }, paint() {} },
   };
   const context = vm.createContext({ document, window, location: { hash: "" } });
@@ -138,6 +139,21 @@ test("desktop update notice exposes a link only when a release is available", ()
   vm.runInContext("state.update_available = null; render();", context);
   assert.equal(document.querySelector("#update-notice").hidden, true);
   assert.equal(document.querySelector("#update-link").href, undefined);
+
+  vm.runInContext(`location.hash = "#controles"; Object.assign(state, {
+    phase: "already_saved", title: "Controle já cadastrado", active_name: "Controle da sala",
+    devices: [{id: "saved", name: "Controle da sala"}], selected: "saved",
+    configurations: {"Padrão": 100, "Noite": 35}, active_configuration: "Noite"
+  }); render();`, context);
+  const controls = document.querySelector("#content").innerHTML;
+  assert.match(controls, /Controle já cadastrado/);
+  assert.match(controls, /data-action="connect"/);
+  assert.match(controls, /value="saved" selected/);
+  vm.runInContext('location.hash = "#perfis"; render();', context);
+  const profiles = document.querySelector("#content").innerHTML;
+  assert.match(profiles, /<option selected>Noite<\/option>/);
+  assert.match(profiles, /id="haptics-intensity"[^>]+value="35"/);
+
 });
 
 test("all nine navigation entries render their own view", () => {

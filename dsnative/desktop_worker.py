@@ -4,12 +4,13 @@ import asyncio
 from contextlib import suppress
 import os
 import sys
+from queue import Full, Queue
 from threading import Event, Thread
 
 from .session_status import Phase, Status
 
 
-def watch_parent(fd, stopped):
+def watch_parent(fd, stopped, commands=None):
     pending = b""
     try:
         while chunk := os.read(fd, 1024):
@@ -17,6 +18,13 @@ def watch_parent(fd, stopped):
             pending = lines.pop()[-16:]
             if any(line.strip() == b"stop" for line in lines):
                 break
+            if commands is not None:
+                for line in lines:
+                    if line in (b"test:haptics", b"test:rumble", b"test:left", b"test:right", b"test:identify"):
+                        try:
+                            commands.put_nowait(line[5:].decode("ascii"))
+                        except Full:
+                            break
     except OSError:
         pass
     finally:
@@ -55,7 +63,8 @@ def run_worker(hid, options, connect):
             channel_open = False
             stopped.set()
 
-    Thread(target=watch_parent, args=(sys.stdin.fileno(), stopped), daemon=True).start()
+    options.effect_commands = Queue(maxsize=1)
+    Thread(target=watch_parent, args=(sys.stdin.fileno(), stopped, options.effect_commands), daemon=True).start()
     try:
         connect(hid, options, emit=emit, stopped=stopped)
     except (OSError, ValueError) as error:

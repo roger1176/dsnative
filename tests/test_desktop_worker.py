@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 
 from dsnative.desktop import DesktopSession, Exited, WorkerProcess
 from dsnative.desktop_worker import supervise, watch_parent
+from dsnative.profiles import save_device
 from dsnative.session_status import Phase, Status
 
 
@@ -129,6 +130,81 @@ class DesktopSessionTests(unittest.TestCase):
             worker.events.put(Status(Phase.STOPPED))
             worker.events.put(Exited(0))
             self.assertTrue(session.snapshot()["can_save"])
-            saved = session.save("Sala")
+            saved = session.save_device("Sala")
             self.assertEqual(saved["phase"], "stopped")
-            self.assertEqual(saved["profiles"], [{"id": "a" * 64, "name": "Sala"}])
+            self.assertEqual(saved["devices"], [{"id": "a" * 64, "name": "Sala", "active": "Padrão"}])
+
+
+    def test_startup_selects_the_only_saved_controller(self):
+        with TemporaryDirectory() as directory:
+            profile_path = Path(directory) / "profiles.json"
+            identity = "a" * 64
+            save_device(profile_path, identity, "Sala")
+            session = DesktopSession(None, profile_path)
+            self.assertEqual(session.snapshot()["selected"], identity)
+            save_device(profile_path, "b" * 64, "Quarto")
+            self.assertIsNone(DesktopSession(None, profile_path).snapshot()["selected"])
+
+    def test_saved_controller_can_be_connected_after_enrollment_worker_exits(self):
+        with TemporaryDirectory() as directory:
+            profile_path = Path(directory) / "profiles.json"
+            identity = "a" * 64
+            save_device(profile_path, identity, "Sala")
+            session = DesktopSession(None, profile_path)
+            worker = Mock(events=SimpleQueue())
+            with patch("dsnative.desktop.worker_command", return_value=["bridge", "worker"]), \
+                    patch("dsnative.desktop.WorkerProcess", return_value=worker) as start:
+                session.add_controller()
+                worker.events.put(Status(Phase.ALREADY_SAVED, controller_id=identity))
+                worker.events.put(Status(Phase.STOPPED))
+                worker.events.put(Exited(0))
+                state = session.snapshot()
+                self.assertEqual(state["phase"], "already_saved")
+                self.assertEqual(state["active_name"], "Sala")
+                self.assertFalse(state["busy"])
+                session.connect()
+            self.assertEqual(start.call_args.args[0][-2:], ["--profile", identity])
+
+
+    def test_connection_passes_only_the_selected_devices_active_intensity(self):
+        with TemporaryDirectory() as directory:
+            profile_path = Path(directory) / "profiles.json"
+            first, second = "a" * 64, "b" * 64
+            save_device(profile_path, first, "Sala")
+            save_device(profile_path, second, "Quarto")
+            session = DesktopSession(None, profile_path)
+            session.select_device(first)
+            session.configure(first, "Noite", 35, True)
+            session.select_device(second)
+            self.assertEqual(session.snapshot()["configurations"], {"Padrão": 100})
+            session.select_device(first)
+            worker = Mock(events=SimpleQueue())
+            with patch("dsnative.desktop.worker_command", return_value=["bridge", "worker"]), \
+                    patch("dsnative.desktop.WorkerProcess", return_value=worker) as start:
+                session.connect()
+            self.assertEqual(start.call_args.args[0][-4:], ["--profile", first, "--haptics-intensity", "35"])
+
+
+    def test_hiding_keeps_the_worker_and_exiting_waits_for_cleanup(self):
+        with TemporaryDirectory() as directory:
+            session = DesktopSession(None, Path(directory) / "profiles.json")
+            session._window = Mock()
+            session._tray = Mock()
+            worker = Mock(events=SimpleQueue())
+            session._worker = worker
+            session.close()
+
+            session._window.hide.assert_called_once()
+            worker.stop.assert_not_called()
+            self.assertTrue(session.snapshot()["busy"])
+
+            with patch("dsnative.desktop.Thread") as thread:
+                session._request_exit()
+                session._request_exit()
+                worker.stop.assert_called_once()
+                session._window.destroy.assert_not_called()
+                thread.assert_called_once()
+            worker.events.put(Exited(0))
+            session._await_cleanup()
+            self.assertTrue(session._allow_close)
+            session._window.destroy.assert_called_once()

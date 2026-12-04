@@ -5,10 +5,13 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack, closing
 from dataclasses import dataclass
 from hashlib import sha256
+from queue import Empty
 import logging
 import re
 from time import monotonic
 
+from .device_options import apply_input, apply_output
+from .haptics import PERIOD, SILENCE, encode_haptics
 from .reports import BT_HID_SIZE, FEATURE_LENGTHS, PID, VID, battery, bt_output, rumble_v2, usb_feature, usb_input
 
 USB = 1
@@ -194,6 +197,15 @@ async def physical_session(hid, device, path, io):
     had_outputs = False
     usb_generation = device.usb_generation
     read_timeout = 2
+    options = device.options
+    effect = ""
+    effect_until = 0
+    test_next = 0
+    test_counter = 0
+    last_game_output = None
+    custom_output = options is not None and (
+        options["color"] is not None or any(t["mode"] != "game" for t in options["triggers"].values())
+    )
 
     async def send(report):
         nonlocal sequence
@@ -215,16 +227,62 @@ async def physical_session(hid, device, path, io):
                     usb_generation = device.usb_generation
                 if not device.outputs.empty():
                     report = device.outputs.get_nowait()
+                    last_game_output = report
+                    if custom_output:
+                        report = apply_output(report, options)
                     if need_lightbar and report[2] & 4:
                         await send(bt_output(lightbar_setup(), sequence))
                         need_lightbar = False
                     await send(bt_output(report, sequence, rumble))
                     had_outputs = True
+                if device.effect_commands is not None:
+                    try:
+                        requested = device.effect_commands.get_nowait()
+                    except Empty:
+                        requested = None
+                    if requested and not effect:
+                        effect = requested
+                        effect_until = loop.time() + .5
+                        test_next = loop.time()
+                        test_counter = 0
+                        if effect != "haptics":
+                            test_report = bytearray(48)
+                            test_report[0] = 2
+                            if effect == "rumble":
+                                test_report[1], test_report[3], test_report[4] = 3, 70, 70
+                            elif effect == "identify":
+                                await send(bt_output(lightbar_setup(), sequence))
+                                test_report[2] = 4
+                                test_report[45:48] = bytes((126, 182, 255))
+                            else:
+                                offset = 22 if effect == "left" else 11
+                                test_report[1] = 8 if effect == "left" else 4
+                                test_report[offset:offset + 3] = bytes((1, 48, 80))
+                            await send(bt_output(test_report, sequence, rumble))
+                            had_outputs = True
+                if effect and loop.time() >= effect_until:
+                    if effect == "haptics" and not device.haptics.active:
+                        await send(encode_haptics(SILENCE, sequence, test_counter))
+                    elif effect != "haptics":
+                        restore = bytearray(last_game_output or stop_effects(rumble))
+                        if effect == "identify":
+                            restore[2] |= 4
+                        restore = apply_output(restore, options) if custom_output else restore
+                        await send(bt_output(restore, sequence, rumble))
+                    effect = ""
                 haptics = device.haptics.poll(loop.time(), sequence)
                 if haptics is not None:
                     await send(haptics)
                     device.bt_audio_reports += 1
                     device.bt_audio_effects += any(haptics[13:77])
+                    had_outputs = True
+                elif effect == "haptics" and loop.time() >= test_next:
+                    amplitude = round(60 * device.haptics_intensity / 100)
+                    tone = bytes((amplitude, amplitude, amplitude, amplitude, (-amplitude) & 255, (-amplitude) & 255))
+                    samples = (tone * 11)[:64]
+                    await send(encode_haptics(samples, sequence, test_counter))
+                    test_counter += 1
+                    test_next = loop.time() + PERIOD
                     had_outputs = True
             raw = await io(handle.read, BT_HID_SIZE, read_timeout)
             translated = usb_input(bytes(raw))
@@ -239,7 +297,15 @@ async def physical_session(hid, device, path, io):
                 active = True
                 usb_generation = device.usb_generation
                 LOG.info("DualSense físico conectado | Bluetooth")
-            device.publish(translated)
+                if custom_output:
+                    if options["color"] is not None:
+                        await send(bt_output(lightbar_setup(), sequence))
+                        need_lightbar = False
+                    report = apply_output(bytes((2,)) + bytes(47), options)
+                    await send(bt_output(report, sequence, rumble))
+                    had_outputs = True
+            device.raw_input = translated
+            device.publish(apply_input(translated, options) if options is not None else translated)
             charge = battery(translated)
             if charge != last_battery:
                 LOG.info("Bateria | %s | %s", "-" if charge[0] is None else f"{charge[0]}%", charge[1])

@@ -37,7 +37,11 @@ def string_descriptor(index, language):
 
 
 class VirtualDevice:
-    def __init__(self):
+    def __init__(self, haptics_intensity=100, options=None):
+        self.options = options
+        self.effect_commands = None
+        self.raw_input = neutral_input()
+        self.haptics_intensity = haptics_intensity
         self.hid_interface = 3
         self.interfaces = [(1, 1, 0), (1, 2, 0), (1, 2, 0), (3, 0, 0)]
         self.features = {}
@@ -45,7 +49,7 @@ class VirtualDevice:
         self.latest = neutral_input()
         self.inputs = asyncio.Queue(maxsize=1)
         self.outputs = asyncio.Queue(maxsize=32)
-        self.haptics = HapticsStream()
+        self.haptics = HapticsStream(self.haptics_intensity)
         self.audio_frames = 0
         self.audio_packets = 0
         self.audio_urbs = 0
@@ -78,7 +82,7 @@ class VirtualDevice:
         while not self.outputs.empty():
             self.outputs.get_nowait()
         self.bt_audio_drops += self.haptics.drops + len(self.haptics.blocks)
-        self.haptics = HapticsStream()
+        self.haptics = HapticsStream(self.haptics_intensity)
 
     def set_physical(self, features):
         self.online = features is not None
@@ -155,7 +159,7 @@ class VirtualDevice:
                         self.audio_generation[target] += 1
                         self.audio_until[target] = 0
                         if target == PLAYBACK_EP:
-                            self.haptics.pcm = PcmConverter()
+                            self.haptics.pcm = PcmConverter(self.haptics_intensity)
                             self.haptics.drops += len(self.haptics.blocks)
                             self.haptics.blocks.clear()
                     self.audio_alt[target] = value

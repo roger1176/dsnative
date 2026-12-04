@@ -12,13 +12,13 @@ SILENT_BLOCKS = 24
 
 
 class PcmConverter:
-    def __init__(self):
+    def __init__(self, intensity=100):
+        self.intensity = intensity
         self.left = self.right = self.frames = 0
         self.block = bytearray()
 
-    @staticmethod
-    def _quantize(total):
-        magnitude = (abs(total) + 2048) // 4096
+    def _quantize(self, total):
+        magnitude = (abs(total) * self.intensity + 204800) // 409600
         sample = min(127, magnitude) if total >= 0 else -min(128, magnitude)
         return sample & 255
 
@@ -47,8 +47,8 @@ def encode_haptics(samples, sequence, counter):
 
 
 class HapticsStream:
-    def __init__(self):
-        self.pcm = PcmConverter()
+    def __init__(self, intensity=100):
+        self.pcm = PcmConverter(intensity)
         self.blocks = deque(maxlen=4)
         self.drops = 0
         self.next_report = 0

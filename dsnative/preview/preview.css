@@ -162,3 +162,51 @@ input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent);
   .hero { grid-template-columns: 1fr; }
   .hero-visual { min-height: 170px; }
 }
+
+/* The fixed desktop window has a dedicated content area for each route. */
+body[data-app] {
+  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-rows: 40px minmax(0, 1fr);
+}
+body[data-app] .sidebar { gap: 22px; overflow: clip; }
+body[data-app] nav { display: grid; gap: 3px; overflow: visible; }
+body[data-app] nav a { padding: 8px 10px; }
+body[data-app] main { display: flex; flex-direction: column; overflow: clip; }
+body[data-app] .toolbar { min-height: 54px; padding: 8px 26px; flex-shrink: 0; }
+body[data-app] .workspace { min-height: 0; padding: 18px 26px; }
+body[data-app] .workspace[data-route="configuracoes"] { overflow: auto; }
+body[data-app] h1 { font-size: 32px; margin-bottom: 14px; }
+body[data-app] .hero { min-height: 0; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
+body[data-app] .hero-content { padding: 16px 20px; }
+body[data-app] .hero h2 { font-size: 38px; margin: 3px 0 6px; }
+body[data-app] .hero-visual { min-height: 0; }
+body[data-app] .hero-profile { display: grid; gap: 4px; margin-block: 9px; }
+body[data-app] .hero-profile select { width: 100%; min-width: 0; color: #eff5ff; background: #0e1929; }
+body[data-app] .profile-label { color: #bacce8; font-size: 12px; }
+body[data-app] .overview-enrollment { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
+body[data-app] .overview-enrollment h2 { font-size: 15px; }
+body[data-app] .overview-enrollment .profile-notice { margin-top: 4px; overflow-wrap: anywhere; }
+body[data-app] .hero p { max-width: 39ch; overflow-wrap: anywhere; }
+body[data-app] .panel { padding: 12px 15px; }
+body[data-app] .dashboard-actions { margin-top: 10px; }
+body[data-app] .panel-stack, body[data-app] .cards,
+body[data-app] .feedback-charts { gap: 10px; margin-top: 10px; }
+body[data-app] .cards .panel { gap: 4px; }
+body[data-app] .chart-panel { row-gap: 7px; }
+body[data-app] .chart-panel canvas { height: 88px; }
+body[data-app] .feedback-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body[data-app] .feedback-charts .panel-head { flex-wrap: wrap; gap: 4px 10px; }
+body[data-app] .light-stage { order: 1; flex-shrink: 0; margin: 0 26px 14px; width: auto; }
+body[data-app] .controller-model { max-width: 168px; }
+body[data-app] .saved-profile .profile-notice { margin-top: 6px; overflow-wrap: anywhere; }
+@media (max-height: 670px) {
+  body[data-app] .hero-content { padding: 9px 15px; }
+  body[data-app] .hero-profile { margin-block: 5px; }
+  body[data-app] .overview-enrollment { margin-top: 10px; }
+  body[data-app] .hero h2 { font-size: 32px; }
+  body[data-app] .workspace { padding-block: 12px; }
+  body[data-app] .controller-model { max-width: 115px; }
+  body[data-app] .light-stage { padding-block: 8px; }
+}
+body[data-app] .configuration-create { margin-top: 6px; }
+body[data-app] .configuration-create button { flex-shrink: 0; }

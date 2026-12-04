@@ -8,16 +8,20 @@ Use um DualSense padrão por Bluetooth em jogos de Windows 11 x64 que enviam efe
 
 1. Emparelhe o DualSense nas configurações de Bluetooth do Windows e deixe o cabo desconectado.
 2. Execute o instalador. Ele instala o app para o usuário atual e verifica os drivers usbip-win2 e HidHide. Para instalar um driver ausente, é preciso internet e autorização de administrador. Reinicie se o instalador solicitar. O executável do DSNative é distribuído sem assinatura digital.
-3. Abra o DSNative pelo menu Iniciar. Em **Adicionar controle**, aperte **X** no controle cujo LED branco estiver piscando e salve um nome para o perfil.
-4. Selecione o perfil e clique em **Conectar**. Aguarde a indicação de USB virtual ativo antes de abrir o jogo. Mantenha seus fones ou alto-falantes como saída padrão do Windows e do jogo.
+3. Abra o DSNative pelo menu Iniciar. Em **Adicionar novo controle**, aperte **X** no controle cujo LED branco estiver piscando e salve um nome para o dispositivo.
+4. Selecione o controle cadastrado e clique em **Conectar**. Aguarde a indicação de USB virtual ativo antes de abrir o jogo. Mantenha seus fones ou alto-falantes como saída padrão do Windows e do jogo.
 
 Se o instalador do HidHide ficar pendente por dois minutos, o DSNative mostra uma mensagem de recuperação. Feche a janela do DSNative e aguarde o instalador oficial terminar. Se ele continuar travado, reinicie o Windows, instale o HidHide pelo pacote oficial e tente novamente. [HidHide oficial](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0)
+
+Em **Perfis**, selecione um dispositivo para criar ou ajustar suas configurações. Cada DualSense tem seu próprio perfil ativo e começa com o perfil **Padrão**, com háptica nativa em 100%. A intensidade salva é aplicada na próxima conexão do dispositivo. Os cadastros existentes recebem o perfil padrão ao abrir a nova versão.
+
+O botão **X** recolhe o DSNative para a bandeja do Windows e mantém a conexão virtual. Use o menu do ícone perto do relógio para **Abrir DSNative** ou **Sair**. Ao sair, o app encerra a ponte e restaura o filtro do controle.
 
 ## Interface do aplicativo
 
 ![Janela do DSNative no Windows, na tela Visão geral, com o controle desconectado](docs/images/dsnative-windows.png)
 
-Captura do executável da v0.2.0 em uma VM Windows sem controle físico. Na sessão com hardware, a **Visão geral** acompanha a conexão, a bateria disponível e a atividade háptica. A tela **Feedback háptico** mostra os últimos 60 segundos e separa a háptica nativa dos comandos de vibração convencional.
+Captura do executável da v0.2.0 em uma VM Windows sem controle físico. No código atual, a Home lista os DualSense conectados por Bluetooth. Abra um card para ver a bateria disponível, ativar o USB virtual e acessar ajustes de botões, analógicos, gatilhos, háptica, iluminação e perfis do dispositivo. O painel **Diagnóstico** acompanha a conexão e mostra os gráficos separados de háptica nativa e vibração convencional dos últimos 60 segundos.
 
 ## O que foi validado
 

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>DSNative</title>
+  <link rel="stylesheet" href="devices.css">
+  <script src="charts.js" defer></script>
+  <script src="devices.js" defer></script>
+</head>
+<body>
+  <div class="viewport">
+    <main class="window" aria-label="DSNative" data-app>
+      <header class="titlebar">
+        <button class="brand" id="home" type="button" aria-label="DSNative · Voltar aos dispositivos">
+          <span class="mark" aria-hidden="true">◇</span> DSNative
+        </button>
+        <div class="pywebview-drag-region title-drag"></div>
+        <a id="update" target="_blank" rel="noopener noreferrer" hidden></a>
+        <button type="button" class="window-control" id="window-minimize" aria-label="Minimizar">−</button>
+        <button type="button" class="window-control" id="window-close" aria-label="Recolher para a bandeja" title="Recolher para a bandeja">×</button>
+      </header>
+
+      <section class="screen" id="dashboard" aria-labelledby="dashboard-title">
+        <header class="heading">
+          <div><h1 id="dashboard-title" tabindex="-1">Dispositivos</h1>
+            <p>Abra um DualSense para gerenciar os perfis dele.</p></div>
+          <button type="button" class="button primary" id="add">＋ Adicionar controle</button>
+        </header>
+        <div class="device-grid" id="device-grid"></div>
+        <div class="device-pagination" id="device-pages" hidden>
+          <button class="button" id="previous-page" type="button">Anterior</button>
+          <span id="device-page"></span>
+          <button class="button" id="next-page" type="button">Próxima</button>
+        </div>
+        <div class="device-pagination" id="bridge-status" hidden>
+          <span id="bridge-detail"></span><button class="button" id="stop-bridge" type="button">Encerrar sessão</button>
+        </div>
+        <section class="empty-devices enrollment-card" id="enrollment" hidden>
+          <div class="enrollment-art" aria-hidden="true"><img src="dualsense-esquema.svg" alt=""><span></span></div>
+          <div>
+            <h2 id="enrollment-title"></h2><p id="enrollment-detail"></p>
+            <div class="profile-actions">
+              <button type="button" class="button" id="cancel-enrollment">Cancelar</button>
+              <button type="button" class="button primary" id="name-device" hidden>Nomear controle</button>
+            </div>
+          </div>
+        </section>
+        <div class="empty-devices" id="no-devices" hidden>
+          <h2>Nenhum DualSense conectado</h2>
+          <p>Ligue um controle e conecte-o por Bluetooth nas configurações do Windows.</p>
+        </div>
+      </section>
+
+      <section class="screen" id="device" aria-labelledby="device-title" hidden>
+        <button type="button" class="text-button" id="back">← Todos os dispositivos</button>
+        <header class="heading device-heading">
+          <div>
+            <h1 id="device-title" tabindex="-1"></h1>
+            <div class="device-meta">
+              <span id="device-status"></span>
+              <span class="stage-reading">Bateria <strong id="device-battery"></strong></span>
+            </div>
+          </div>
+          <button class="button" id="connection" type="button"></button>
+        </header>
+
+        <div class="tabs" aria-label="Seções do dispositivo">
+          <button type="button" data-tab="buttons" aria-controls="buttons" aria-pressed="false">Botões</button>
+          <button type="button" data-tab="sticks" aria-controls="sticks" aria-pressed="false">Analógicos</button>
+          <button type="button" data-tab="triggers" aria-controls="triggers" aria-pressed="false">Gatilhos</button>
+          <button type="button" data-tab="haptics" aria-controls="haptics" aria-pressed="true">Háptica</button>
+          <button type="button" data-tab="lighting" aria-controls="lighting" aria-pressed="false">Iluminação</button>
+          <button type="button" data-tab="profiles" aria-controls="profiles" aria-pressed="false">Perfis</button>
+          <button type="button" data-tab="diagnostics" aria-controls="diagnostics" aria-pressed="false">Diagnóstico</button>
+          <div class="profile-picker">
+            <label for="active-profile">Perfil ativo</label>
+            <select id="active-profile"></select>
+          </div>
+        </div>
+
+        <figure class="schematic">
+          <div class="controller-map" id="controller-map">
+            <img src="dualsense-esquema.svg" width="460" height="300" alt="Vista frontal do DualSense">
+          </div>
+          <figcaption>Selecione uma parte do controle para ajustar.</figcaption>
+        </figure>
+
+        <section class="device-settings" aria-label="Configurações do dispositivo">
+          <div class="settings-panel compact-panel" id="buttons" hidden>
+            <div><h2>Remapeamento</h2><p>Selecione um botão no desenho ou na lista.</p></div>
+            <div class="field-row">
+              <label>Botão<select id="button-source"></select></label>
+              <label>Comando enviado<select id="button-destination"></select></label>
+              <button type="button" class="button" id="restore-button">Restaurar botão</button>
+
+            </div>
+            <p id="input-reading" class="demo-reading">Aperte um botão para acompanhar a entrada.</p>
+          </div>
+          <div class="settings-panel compact-panel" id="sticks" hidden>
+            <div><h2>Analógicos</h2><p>Veja como a zona morta filtra movimentos pequenos.</p></div>
+            <div class="field-row">
+              <label>Analógico<select id="stick-side"><option value="left">Esquerdo</option><option value="right">Direito</option></select></label>
+              <label class="range-field">Zona morta <output id="deadzone-reading"></output><input id="deadzone" type="range" min="0" max="40"></label>
+
+            </div>
+            <p id="stick-reading" class="demo-reading">Sinal bruto e saída para o jogo.</p>
+          </div>
+          <div class="settings-panel compact-panel" id="triggers" hidden>
+            <div><h2>Gatilhos</h2><p>O ponto de acionamento e a resistência são ajustes independentes.</p></div>
+            <div class="field-row">
+              <label>Lado<select id="trigger-side"><option value="left">L2</option><option value="right">R2</option></select></label>
+              <label class="range-field">Ponto de acionamento <output id="trigger-reading"></output><input id="trigger-point" type="range" min="0" max="100"></label>
+              <label>Resistência<select id="trigger-mode"><option value="game">Controlada pelo jogo</option><option value="light">Leve</option><option value="firm">Firme</option></select></label>
+              <button type="button" class="button" id="test-trigger">Testar gatilho</button>
+            </div>
+          </div>
+          <div class="settings-panel compact-panel" id="haptics">
+            <div><h2>Resposta háptica</h2><p>O ajuste é aplicado na próxima conexão.</p></div>
+            <div class="field-row">
+              <label class="range-field">Intensidade da háptica nativa <output id="reading" for="level">100%</output><input id="level" type="range" min="0" max="100" value="100"></label>
+              <button type="button" class="button" id="test-haptics">Testar háptica</button>
+              <button type="button" class="button" id="test-rumble">Testar vibração</button>
+              <button type="button" class="button primary" id="save" disabled>Salvar ajustes</button>
+            </div>
+          </div>
+          <div class="settings-panel compact-panel" id="lighting" hidden>
+            <div><h2>Barra de luz</h2><p>Escolha uma cor para reconhecer este controle.</p></div>
+            <div class="field-row">
+              <label>Cor<input id="light-color" type="color" value="#7eb6ff"></label>
+              <label class="range-field">Brilho <output id="brightness-reading"></output><input id="brightness" type="range" min="0" max="100"></label>
+              <button type="button" class="button" id="identify">Piscar para identificar</button>
+            </div>
+          </div>
+          <div class="settings-panel" id="profiles" hidden>
+            <div class="profiles-heading">
+              <h2>Perfis deste controle</h2>
+              <div class="profile-actions">
+                <button class="button" type="button" id="apply-suggested" hidden></button>
+                <button type="button" class="button" id="rename-profile">Renomear</button>
+                <button type="button" class="button" id="duplicate-profile">Duplicar</button>
+                <button type="button" class="button primary" id="new-profile">＋ Criar perfil</button>
+              </div>
+            </div>
+            <div class="profile-list" id="profile-list"></div>
+            <label class="linked-game">Jogo associado ao perfil
+              <input id="linked-game" type="text" maxlength="80" placeholder="Ex. AlanWake2.exe">
+            </label>
+          </div>
+          <div class="settings-panel compact-panel" id="diagnostics" hidden>
+            <div class="profiles-heading"><h2>Conexão do controle</h2><button type="button" class="button" id="open-charts">Ver gráficos</button></div>
+            <ol class="connection-path" id="connection-path"></ol>
+            <p id="live-counts"></p>
+            <label class="battery-alert"><input type="checkbox" id="battery-alert"> Avisar quando a bateria estiver baixa</label>
+          </div>
+        </section>
+      </section>
+
+      <footer class="footer"><span id="app-version">DSNative</span><span id="feedback" role="status"></span></footer>
+    </main>
+  </div>
+  <dialog id="chart-dialog" aria-labelledby="chart-title">
+    <div class="profiles-heading"><h2 id="chart-title">Atividade do jogo</h2><button class="button" id="close-charts" type="button">Fechar</button></div>
+    <div id="live-charts"></div>
+  </dialog>
+  <dialog id="editor">
+    <form id="editor-form">
+      <h2 id="editor-title"></h2>
+      <p id="editor-detail"></p>
+      <label for="editor-name" id="editor-label"></label>
+      <input id="editor-name" type="text" maxlength="32" required autocomplete="off">
+      <div class="dialog-actions"><button class="button" type="button" id="dismiss">Cancelar</button><button class="button primary" type="submit" id="editor-submit">Salvar</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -10,6 +10,7 @@ app = Analysis(
     datas=[
         (str(root / "dsnative/preview"), "dsnative/preview"),
         (str(scripts / "Inspect-DualSenseAudio.ps1"), "scripts"),
+        (str(scripts / "installer" / "dsnative.ico"), "scripts/installer"),
     ],
 )
 modules = PYZ(app.pure)

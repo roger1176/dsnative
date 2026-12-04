@@ -2,12 +2,36 @@ import struct
 import unittest
 
 from dsnative.device import VirtualDevice
+from dsnative.device_options import apply_input, apply_output, settings
 from dsnative.haptics import PERIOD, HapticsStream
 from dsnative.hid_descriptor import REPORT_DESCRIPTOR
 from dsnative.reports import battery, bt_output, checksum, neutral_input, rumble_v2, usb_feature, usb_input
 
 
 class ReportTests(unittest.TestCase):
+    def test_profile_maps_buttons_without_touching_other_report_fields(self):
+        report = bytearray(neutral_input())
+        report[1:7] = bytes((130, 128, 255, 128, 25, 255))
+        report[8] = 0xB3
+        report[9] = 0xA4
+        config = settings({"remaps": {"X": "Quadrado", "Quadrado": "Círculo"},
+                           "sticks": {"left": 12}, "triggers": {"left": {"point": 40}, "right": {"point": 100}}})
+        result = apply_input(report, config)
+        self.assertEqual(result[1:7], bytes((128, 128, 255, 128, 0, 255)))
+        self.assertEqual(result[8:10], bytes((0xD3, 0xA8)))
+        self.assertEqual(result[10:], report[10:])
+
+    def test_profile_overrides_only_requested_lights_and_trigger(self):
+        report = bytes((2, 3, 0)) + bytes(range(45))
+        config = settings({"color": "#ff8030", "brightness": 50,
+                           "triggers": {"right": {"mode": "light"}}})
+        result = apply_output(report, config)
+        self.assertEqual(result[1:3], bytes((7, 4)))
+        self.assertEqual(result[3:11], report[3:11])
+        self.assertEqual(result[11:14], bytes((1, 48, 45)))
+        self.assertEqual(result[22:45], report[22:45])
+        self.assertEqual(result[45:48], bytes((128, 64, 24)))
+
     def test_input_preserves_gamepad_touch_motion_and_battery_bytes(self):
         body = bytes((0x31, 0x00)) + bytes(range(72))
         self.assertEqual(usb_input(body + checksum(0xA1, body)), b"\x01" + bytes(range(63)))
@@ -62,6 +86,15 @@ class ReportTests(unittest.TestCase):
         self.assertIsNone(stream.poll(now + 1, 0))
         stream.submit(frame * 512)
         self.assertEqual(stream.poll(now + 2, 0)[10], 0)
+
+    def test_profile_intensity_applies_only_to_native_actuators(self):
+        pcm = struct.pack("<hhhh", 30000, -30000, 8192, -4096) * 512
+        quiet = HapticsStream(50)
+        quiet.submit(pcm)
+        self.assertEqual(quiet.poll(2, 0)[13:77], bytes((16, 248)) * 32)
+        muted = HapticsStream(0)
+        muted.submit(pcm)
+        self.assertIsNone(muted.poll(2, 0))
 
     def test_late_output_uses_bounded_queue_without_back_to_back_reports(self):
         stream = HapticsStream()

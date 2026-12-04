@@ -21,12 +21,13 @@ const chart = {
   rumble: () => charts.panel("rumble", "Vibração convencional", "comandos HID/s"),
   usb: () => charts.panel("usb_audio", "Fluxo USB Audio", "pacotes USB/s"),
 };
-let state = { phase: "loading", title: "Abrindo o DSNative", detail: "", profiles: [] };
+let state = { phase: "loading", title: "Abrindo o DSNative", detail: "", devices: [], configurations: {} };
 let api;
 let pending = null;
 let viewKey;
 let modelKey;
 let draft = "";
+let configurationDraft;
 
 const page = () => labels.has(location.hash.slice(1)) ? location.hash.slice(1) : "visao-geral";
 const escape = value => String(value ?? "").replace(/[&<>"']/g, char =>
@@ -54,24 +55,32 @@ function toggleConnection() {
     return button("disconnect", state.stopping ? "Encerrando…" : isReady() || state.phase.endsWith("lost")
       ? "Desconectar" : "Cancelar", state.stopping);
   }
-  return button("connect", "Conectar", state.phase === "loading");
+  return button("connect", "Conectar", state.phase === "loading" || (state.devices.length > 0 && !state.selected));
 }
 
-function profileField() {
-  return `<label class="sr-only" for="profile">Perfil do controle</label>
-    <select id="profile" class="wide-input" ${state.busy ? "disabled" : ""}>
-      <option value="">Escolher ao conectar</option>
-      ${state.profiles.map(item => `<option value="${escape(item.id)}" ${state.selected === item.id ? "selected" : ""}>${escape(item.name)}</option>`).join("")}
+function deviceField(visibleLabel = false) {
+  return `<label class="${visibleLabel ? "profile-label" : "sr-only"}" for="device">Controle cadastrado</label>
+    <select id="device" class="wide-input" ${state.busy ? "disabled" : ""}>
+      <option value="" disabled ${state.selected ? "" : "selected"}>Selecione um controle</option>
+      ${state.devices.map(item => `<option value="${escape(item.id)}" ${state.selected === item.id ? "selected" : ""}>${escape(item.name)}</option>`).join("")}
     </select>`;
+}
+
+function savedDevice() {
+  if (!state.devices.length) return "";
+  return `<section class="panel panel-stack saved-profile">
+    <div class="panel-head"><h2>Dispositivo cadastrado</h2>${deviceField()}</div>
+    ${notice()}
+  </section>`;
 }
 
 function nameForm() {
   if (!state.can_save) return "";
-  return `<form id="profile-form" class="panel panel-stack">
+  return `<form id="device-form" class="panel panel-stack">
     <label for="controller-name"><strong>Nome do controle</strong></label>
     <div class="light-actions">
       <input id="controller-name" class="profile-input" maxlength="32" value="${escape(draft)}" autocomplete="off" required>
-      <button class="primary-button" type="submit">Salvar perfil</button>
+      <button class="primary-button" type="submit">Salvar controle</button>
     </div>
   </form>`;
 }
@@ -84,33 +93,69 @@ function overview() {
   const battery = state.battery == null ? "—" : `${state.battery}%${state.charging ? " · carregando" : ""}`;
   return `
     <section class="hero">
-      <div class="hero-content">
-        <small>Controle sem fio</small><h2>DualSense</h2>
-        <p><span class="status ${isReady() ? "good" : state.phase === "error" ? "warn" : ""}"><span class="dot"></span>${escape(state.title)}</span></p>
-        <p>${escape(state.detail)}</p>
-        <div class="dashboard-actions">${toggleConnection()}${button("add", "Adicionar controle", state.busy || state.phase === "loading", true)}</div>
-      </div>
       <div class="hero-visual" aria-hidden="true"><div class="controller-art"></div></div>
+      <div class="hero-content">
+        <p><span class="status ${isReady() ? "good" : state.phase === "error" ? "warn" : ""}"><span class="dot"></span>${escape(state.title)}</span></p>
+        <h2>DualSense</h2>
+        ${state.devices.length ? `<div class="hero-profile">${deviceField(true)}
+          ${state.active_configuration ? `<small>Perfil ativo · ${escape(state.active_configuration)}</small>` : ""}
+        </div>` : ""}
+        <p>${escape(state.detail)}</p>
+        <div class="dashboard-actions">${toggleConnection()}</div>
+      </div>
     </section>
     <div class="cards">
       ${metric("Bateria", battery, state.battery == null ? "" : `<div class="progress"><span style="width:${state.battery}%"></span></div>`)}
       ${metric("Conexão física", isReady() ? "Bluetooth" : state.phase === "link_lost" ? "Interrompida" : "—")}
       ${metric("USB virtual", isReady() ? "Ativo" : state.phase === "link_lost" ? "Em espera" : "Inativo")}
     </div>
-    <div class="panel-stack">${chart.haptics()}</div>
-    <section class="panel panel-stack"><div class="panel-head"><h2>Perfil do controle</h2>${profileField()}</div></section>
-    ${notice()}`;
+    <section class="overview-enrollment">
+      <div><h2>Cadastro de controles</h2>${notice()}</div>
+      ${button("add", "Adicionar novo controle", state.busy || state.phase === "loading", true)}
+    </section>`;
 }
 
 function controls() {
-  const step = state.phase === "blinking" ? `Controle ${state.position} de ${state.total}`
-    : state.phase === "searching" ? "Procurar" : state.phase === "confirmed" ? "Salvar perfil" : "";
+  const saved = state.phase === "already_saved";
+  const title = saved && !state.active_name ? "Controles já cadastrados" : state.title;
+  const detail = saved && state.active_name
+    ? `“${state.active_name}” já está cadastrado. Clique em Conectar para usar esse controle.`
+    : state.detail;
+  const step = state.phase === "blinking" ? `Controle ${state.position} de ${state.total}` : "";
   return `<section class="panel">
     <div class="panel-head">
-      <div><h2>${escape(state.title)}</h2><p>${escape(state.detail)}</p>${step ? `<p class="good">${step}</p>` : ""}</div>
-      ${state.adding ? toggleConnection() : button("add", "Adicionar controle", state.busy || state.phase === "loading")}
+      <div><h2>${escape(title)}</h2><p>${escape(detail)}</p>${step ? `<p class="good">${step}</p>` : ""}</div>
     </div>
-  </section>${nameForm()}${notice()}`;
+    ${state.phase === "confirmed" ? "" : `<div class="dashboard-actions">${toggleConnection()}
+      ${state.busy ? "" : button("add", "Adicionar novo controle", state.phase === "loading", true)}</div>`}
+  </section>${state.phase === "confirmed" ? nameForm() : ""}${savedDevice() || notice()}`;
+}
+
+function configurations() {
+  const active = state.active_configuration;
+  const level = configurationDraft ?? state.configurations[active];
+  return `<section class="panel">
+    <div class="panel-head"><h2>Dispositivo</h2>${deviceField(true)}</div>
+    ${!active ? "<p>Selecione um controle cadastrado para editar seus perfis.</p>" : ""}
+    ${!state.devices.length ? `<div class="dashboard-actions">${button("add", "Adicionar novo controle", state.busy)}</div>` : ""}
+  </section>
+  ${active ? `<form id="configuration-form" class="panel panel-stack">
+    <div class="panel-head"><label for="configuration">Perfil ativo</label>
+      <select class="wide-input" id="configuration" ${state.busy ? "disabled" : ""}>
+        ${Object.keys(state.configurations).map(name => `<option ${name === active ? "selected" : ""}>${escape(name)}</option>`).join("")}
+      </select>
+    </div>
+    <label class="setting-row" for="haptics-intensity">Intensidade da háptica nativa
+      <input id="haptics-intensity" type="range" min="0" max="100" value="${level}" ${state.busy ? "disabled" : ""}>
+      <output id="haptics-level" for="haptics-intensity">${level}%</output>
+    </label>
+    <div class="dashboard-actions">${button("save-configuration", "Salvar ajustes", state.busy)}</div>
+    <div class="panel-head configuration-create"><input id="new-configuration" maxlength="32" class="profile-input"
+      placeholder="Nome do novo perfil" aria-label="Nome do novo perfil" ${state.busy ? "disabled" : ""}>
+      <button class="quiet-button" type="submit" ${state.busy ? "disabled" : ""}>Criar perfil</button></div>
+    <p>${state.busy ? "Desconecte para editar os perfis." : "Os ajustes são aplicados ao conectar este dispositivo."}</p>
+  </form>` : ""}
+  ${notice()}`;
 }
 
 const sections = {
@@ -125,10 +170,7 @@ const sections = {
     </section><div class="feedback-charts">${chart.haptics()}${chart.rumble()}</div>`,
   gatilhos: () => `<section class="panel"><h2>Gatilhos adaptáveis</h2>
     <p>Em jogos compatíveis, o DualSense recebe os comandos dos gatilhos pela ponte.</p></section>`,
-  perfis: () => `<section class="panel"><div class="panel-head">
-    <div><h2>Perfis salvos</h2><p>Escolha qual DualSense conectar.</p></div>${profileField()}</div>
-    <div class="dashboard-actions">${button("add", "Adicionar controle", state.busy || state.phase === "loading")}</div>
-    </section>${nameForm()}${notice()}`,
+  perfis: configurations,
   diagnosticos: () => `<div class="cards">${metric("Pacotes USB Audio", '<span data-live="usb_audio">—</span>')}
     ${metric("Pacotes com háptica", '<span data-live="haptics">—</span>')}
     ${metric("Comandos de vibração", '<span data-live="rumble">—</span>')}</div>
@@ -151,7 +193,7 @@ function refreshModel(route) {
   const key = blink ? `blink-${state.revision}` : String(color);
   document.querySelector("#light-title").textContent = blink ? "LED de jogador" : "DualSense 3D";
   document.querySelector("#light-detail").textContent = blink ? "O indicador branco pisca no controle que está sendo identificado."
-    : confirmed ? "Controle confirmado. Salve o perfil abaixo." : "Gire o modelo para ver o controle de outro ângulo.";
+    : confirmed ? "Controle confirmado. Dê um nome ao dispositivo para salvar." : "Gire o modelo para ver o controle de outro ângulo.";
   if (key !== modelKey) {
     if (blink) model.show(color, 12, true);
     else model.show(color, 0);
@@ -162,12 +204,13 @@ function refreshModel(route) {
 function render(force = false) {
   const route = page();
   const key = JSON.stringify([route, state.phase, state.title, state.detail, state.battery, state.charging, state.busy,
-    state.adding, state.stopping, state.profiles, state.selected, state.can_save, state.notice, state.position, state.total,
-    state.installed_version]);
+    state.adding, state.stopping, state.devices, state.selected, state.can_save, state.notice, state.position, state.total,
+    state.installed_version, state.active_name, state.active_configuration, state.configurations]);
   if (force || viewKey !== key) {
     const focused = document.activeElement;
     const id = focused?.id;
     const action = focused?.dataset.action;
+    content.setAttribute("data-route", route);
     content.innerHTML = `<h1>${labels.get(route)}</h1>${sections[route]()}`;
     for (const link of navigation.querySelectorAll("[data-page]")) {
       if (link.dataset.page === route) link.setAttribute("aria-current", "page");
@@ -196,6 +239,10 @@ function render(force = false) {
 function accept(next) {
   const changed = state.phase !== next.phase;
   if (changed || state.active_name !== next.active_name) draft = next.active_name ?? "";
+  if (state.selected !== next.selected || state.active_configuration !== next.active_configuration
+      || state.configurations?.[next.active_configuration] !== next.configurations?.[next.active_configuration]) {
+    configurationDraft = undefined;
+  }
   state = next;
   charts.sample(monitor, state, performance.now());
   render();
@@ -236,13 +283,22 @@ window.addEventListener("hashchange", () => render(true));
 window.addEventListener("resize", () => charts.paint(content, monitor, isReady()));
 content.addEventListener("input", event => {
   if (event.target.id === "controller-name") draft = event.target.value;
+  if (event.target.id === "haptics-intensity") {
+    configurationDraft = event.target.valueAsNumber;
+    document.querySelector("#haptics-level").value = `${configurationDraft}%`;
+  }
 });
 content.addEventListener("change", event => {
-  if (event.target.id === "profile") invoke("select_profile", event.target.value || null);
+  if (event.target.id === "device") invoke("select_device", event.target.value || null);
+  if (event.target.id === "configuration") invoke("configure", state.selected, event.target.value, null, false);
 });
 content.addEventListener("submit", event => {
   event.preventDefault();
-  if (event.target.id === "profile-form") invoke("save", draft);
+  if (event.target.id === "device-form") invoke("save_device", draft);
+  if (event.target.id === "configuration-form") {
+    const name = document.querySelector("#new-configuration").value.trim();
+    invoke("configure", state.selected, name, document.querySelector("#haptics-intensity").valueAsNumber, true);
+  }
 });
 content.addEventListener("click", event => {
   const action = event.target.closest("[data-action]")?.dataset.action;
@@ -251,6 +307,8 @@ content.addEventListener("click", event => {
     invoke("add_controller");
   } else if (action === "connect" || action === "disconnect") {
     invoke(action);
+  } else if (action === "save-configuration") {
+    invoke("configure", state.selected, state.active_configuration, document.querySelector("#haptics-intensity").valueAsNumber, false);
   } else if (action === "theme") {
     toggleTheme();
   }

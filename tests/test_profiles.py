@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from dsnative.__main__ import add_controller, managed_bridge
 from dsnative.physical import BLUETOOTH, Controller
-from dsnative.profiles import load_profiles, save_profile
+from dsnative.profiles import load_devices, save_configuration, save_device
 from dsnative.session_status import Phase, Status
 
 
@@ -17,21 +17,52 @@ class ProfilesTests(unittest.TestCase):
     def test_renames_only_the_selected_controller_and_rejects_duplicate_names(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "profiles.json"
-            self.assertEqual(load_profiles(path), {})
-            save_profile(path, "a" * 64, "  Sala ")
-            save_profile(path, "b" * 64, "Azul")
+            self.assertEqual(load_devices(path), {})
+            save_device(path, "a" * 64, "  Sala ")
+            save_device(path, "b" * 64, "Azul")
             with self.assertRaises(ValueError):
-                save_profile(path, "b" * 64, "sala")
-            save_profile(path, "a" * 64, "Volante")
-            self.assertEqual(load_profiles(path), {"a" * 64: "Volante", "b" * 64: "Azul"})
+                save_device(path, "b" * 64, "sala")
+            save_device(path, "a" * 64, "Volante")
+            self.assertEqual({key: device["name"] for key, device in load_devices(path).items()},
+                             {"a" * 64: "Volante", "b" * 64: "Azul"})
 
     def test_unreadable_profiles_are_preserved(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "profiles.json"
             path.write_text("damaged", encoding="utf-8")
             with self.assertRaises(ValueError):
-                save_profile(path, "a" * 64, "Novo nome")
+                save_device(path, "a" * 64, "Novo nome")
             self.assertEqual(path.read_text(encoding="utf-8"), "damaged")
+
+    def test_legacy_names_migrate_and_profiles_are_isolated_per_device(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "profiles.json"
+            first, second = "a" * 64, "b" * 64
+            path.write_text(f'{{"version":1,"profiles":{{"{first}":"Sala","{second}":"Azul"}}}}', encoding="utf-8")
+            self.assertEqual(load_devices(path)[first]["profiles"], {"Padrão": 100})
+            save_configuration(path, first, "Noite", 35, create=True)
+            save_device(path, first, "Sala nova")
+            save_configuration(path, second, "Noite", 70, create=True)
+            save_configuration(path, first, "Padrão")
+            devices = load_devices(path)
+            self.assertEqual(devices[first]["name"], "Sala nova")
+            self.assertEqual(devices[first]["profiles"], {"Padrão": 100, "Noite": 35})
+            self.assertEqual(devices[first]["active"], "Padrão")
+            self.assertEqual(devices[second]["profiles"]["Noite"], 70)
+            self.assertEqual(devices[second]["active"], "Noite")
+
+    def test_rename_preserves_settings_and_refuses_case_insensitive_duplicates(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "profiles.json"
+            key = "a" * 64
+            save_device(path, key, "Sala")
+            save_configuration(path, key, "Noite", {"haptics": 35, "color": "#7eb6ff"}, create=True)
+            with self.assertRaises(ValueError):
+                save_configuration(path, key, "padrão", rename="Noite")
+            save_configuration(path, key, "Silêncio", rename="Noite")
+            record = load_devices(path)[key]
+            self.assertEqual(record["active"], "Silêncio")
+            self.assertEqual(record["profiles"]["Silêncio"]["color"], "#7eb6ff")
 
     def test_status_rejects_a_raw_controller_path(self):
         status = Status(Phase.READY, controller_id="a" * 64)
@@ -87,3 +118,17 @@ class EnrollmentTests(unittest.TestCase):
             Status(Phase.BLINKING, position=2, total=2),
             Status(Phase.CONFIRMED, controller_id=second.identity),
         ])
+
+    def test_enrollment_identifies_a_saved_pad_without_flashing(self):
+        pad = Controller(b"saved", BLUETOOTH, "020000000001")
+        events = []
+        with (
+            TemporaryDirectory() as directory,
+            patch.dict(os.environ, LOCALAPPDATA=directory),
+            patch("dsnative.__main__.connect_lock", return_value=nullcontext()),
+            patch("dsnative.__main__.enumerate_pads", return_value=[pad]),
+            patch("dsnative.__main__.confirm_flashing_pad") as flash,
+        ):
+            add_controller(None, SimpleNamespace(known_controller=[pad.identity]), events.append, Event())
+        flash.assert_not_called()
+        self.assertEqual(events[-1], Status(Phase.ALREADY_SAVED, controller_id=pad.identity))

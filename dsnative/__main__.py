@@ -4,6 +4,7 @@ import argparse
 import asyncio
 from collections import Counter
 import ctypes
+import json
 import logging
 import os
 from pathlib import Path
@@ -54,6 +55,9 @@ def arguments():
     worker_mode = worker.add_mutually_exclusive_group()
     worker_mode.add_argument("--profile", type=controller_id)
     worker_mode.add_argument("--add-controller", action="store_true")
+    worker.add_argument("--device-settings")
+    worker.add_argument("--enroll-target", type=controller_id)
+    worker.add_argument("--haptics-intensity", type=int, choices=range(101), default=100, metavar="0-100")
     worker.add_argument("--known-controller", type=controller_id, action="append", default=[])
     for command, port in ((bridge, 3240), (connect, 0), (worker, 0)):
         command.add_argument("--index", type=int, help="Índice mostrado pelo comando list")
@@ -80,7 +84,12 @@ def select(pads, index, transport):
 
 
 async def bridge(hid, options, selected, managed=None, emit=None, identity=None):
-    device = VirtualDevice()
+    from .device_options import settings
+
+    options_json = getattr(options, "device_settings", None)
+    configuration = settings(json.loads(options_json) if options_json else getattr(options, "haptics_intensity", 100))
+    device = VirtualDevice(configuration["haptics"], configuration)
+    device.effect_commands = getattr(options, "effect_commands", None)
     server = LoopbackServer(device)
     port = await server.start(options.port)
     LOG.info("USB/IP em %s:%d | DualSense composto | HID e USB Audio", HOST, port)
@@ -120,7 +129,8 @@ async def report_bridge(device, server, emit, identity):
         percent, charge = battery(device.latest) if ready else (None, None)
         phase = Phase.READY if ready else Phase.USB_LOST if device.online else Phase.LINK_LOST
         status = Status(phase, percent, charge == "charging", device.bt_audio_effects,
-                        controller_id=identity, rumble=device.rumble_reports, usb_audio=device.audio_packets)
+                        controller_id=identity, rumble=device.rumble_reports, usb_audio=device.audio_packets,
+                        input_state=bytes(device.raw_input[1:10]).hex() if device.online else "")
         if status != previous:
             emit(status)
             previous = status
@@ -157,13 +167,20 @@ def recover_windows():
 def add_controller(hid, options, emit, stopped):
     state_dir = Path(os.environ["LOCALAPPDATA"]) / "DSNative"
     known = set(options.known_controller)
+    target = getattr(options, "enroll_target", None)
     with connect_lock(state_dir):
         emit(Status(Phase.SEARCHING))
         deadline = monotonic() + 45
         while not stopped.is_set() and monotonic() < deadline:
             pads = [pad for pad in enumerate_pads(hid) if pad.transport == BLUETOOTH]
+            if target is not None:
+                pads = [pad for pad in pads if pad.identity == target]
             identities = Counter(pad.identity for pad in pads)
             candidates = [pad for pad in pads if pad.identity not in known and identities[pad.identity] == 1]
+            if pads and not stopped.is_set() and all(pad.identity in known for pad in pads):
+                identity = pads[0].identity if len(pads) == 1 else None
+                emit(Status(Phase.ALREADY_SAVED, controller_id=identity))
+                return
             if not candidates:
                 stopped.wait(.5)
                 continue
@@ -186,7 +203,7 @@ def add_controller(hid, options, emit, stopped):
                 emit(Status(Phase.SEARCHING))
                 stopped.wait(.5)
         if not stopped.is_set():
-            raise OSError("Ligue um DualSense ainda sem perfil e aperte X quando os LEDs piscarem.")
+            raise OSError("Ligue um DualSense ainda não cadastrado e aperte X quando os LEDs piscarem.")
 
 
 async def managed_bridge(hid, options, session, emit=None, stopped=None):
