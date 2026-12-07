@@ -11,6 +11,7 @@ import ntpath
 from queue import Empty, SimpleQueue
 import subprocess
 import sys
+from tempfile import NamedTemporaryFile
 from threading import Event, Lock, Thread
 from time import monotonic, sleep
 
@@ -106,6 +107,11 @@ class DesktopSession:
         self._worker_exe = worker_exe
         self._window = None
         self._devices_path = profiles_path
+        self._theme_path = profiles_path.with_name("theme.txt")
+        try:
+            self._theme = "light" if self._theme_path.read_text(encoding="utf-8").strip() == "light" else "dark"
+        except (OSError, UnicodeError):
+            self._theme = "dark"
         self._lock = Lock()
         self._worker = None
         self._running_device = None
@@ -158,22 +164,49 @@ class DesktopSession:
                 if event.phase == Phase.ALREADY_SAVED and event.controller_id in self._devices:
                     self._selected = event.controller_id
 
+    def _scan_devices(self):
+        try:
+            import hid
+
+            ids = Counter(pad.identity for pad in enumerate_pads(hid) if pad.transport == BLUETOOTH)
+            present = [key for key, count in ids.items() if count == 1]
+            notice = "Dois controles não puderam ser diferenciados." if len(present) != len(ids) else ""
+        except (ImportError, OSError) as error:
+            present = []
+            notice = f"Não foi possível listar os controles Bluetooth: {error}"
+        with self._lock:
+            self._present = present
+            self._discovery_notice = notice
+
+    def refresh_devices(self):
+        self._scan_devices()
+        return self.snapshot()
+
+    def set_theme(self, theme):
+        with self._lock:
+            if theme in ("light", "dark"):
+                try:
+                    self._theme_path.parent.mkdir(parents=True, exist_ok=True)
+                    with NamedTemporaryFile(mode="w", encoding="utf-8", dir=self._theme_path.parent, delete=False) as stream:
+                        temporary = Path(stream.name)
+                        try:
+                            stream.write(theme)
+                            stream.close()
+                            temporary.replace(self._theme_path)
+                        finally:
+                            temporary.unlink(missing_ok=True)
+                except OSError as error:
+                    self._notice = f"Não foi possível salvar o tema: {error}"
+                else:
+                    self._theme = theme
+            return self._snapshot_locked()
+
     def _watch_devices(self, stopped):
         alerted = set()
         check_games_at = 0
         while not stopped.is_set():
-            try:
-                import hid
-
-                ids = Counter(pad.identity for pad in enumerate_pads(hid) if pad.transport == BLUETOOTH)
-                present = [key for key, count in ids.items() if count == 1]
-                notice = "Dois controles não puderam ser diferenciados." if len(present) != len(ids) else ""
-            except (ImportError, OSError) as error:
-                present = []
-                notice = f"Não foi possível listar os controles Bluetooth: {error}"
+            self._scan_devices()
             with self._lock:
-                self._present = present
-                self._discovery_notice = notice
                 self._drain()
                 status = self._status
                 key = status.controller_id
@@ -233,7 +266,7 @@ class DesktopSession:
             "configurations": {key: value["haptics"] for key, value in configurations.items()},
             "device_settings": configurations, "present": present, "controller_id": status.controller_id,
             "input_state": status.input_state, "bridge_device": self._running_device or status.controller_id, "discovery_notice": self._discovery_notice,
-            "battery_alert": selected.get("battery_alert", False),
+            "battery_alert": selected.get("battery_alert", False), "theme": self._theme,
             "suggested_profile": next((name for name, config in configurations.items()
                 if name != selected.get("active") and ntpath.basename(config["game"]).casefold() in self._games), None),
             "active_configuration": selected.get("active"),

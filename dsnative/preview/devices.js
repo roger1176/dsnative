@@ -15,6 +15,13 @@ let requests = Promise.resolve();
 let dashboardKey;
 let devicePage = 0;
 let deviceKey;
+let workspaceKey;
+let navigationRevision = 0;
+let routeIndex = 0;
+let refreshing = false;
+const routes = [null];
+let pendingDevice;
+const workspaceTabs = new Map();
 let stopped = false;
 const chartHistory = { previous: null, points: [] };
 const charts = window.DSNativeCharts;
@@ -43,8 +50,8 @@ const parts = [
 const art = "dualsense.png";
 let current;
 let editorMode;
-let backTarget;
-const partsByTab = { buttons: "face-2", sticks: "left-stick", triggers: "l2", lighting: "light" };
+const defaultParts = { buttons: "face-2", sticks: "left-stick", triggers: "l2", lighting: "light" };
+const partsByTab = {...defaultParts};
 
 function activeProfile() {
   return current.profiles.get(current.active);
@@ -93,6 +100,7 @@ function paintSettings() {
 
 function showPart(part) {
   partsByTab[part.tab] = part.id;
+  if (current) workspaceTabs.get(current.id).parts[part.tab] = part.id;
   showTab(part.tab);
   paintSettings();
 }
@@ -121,11 +129,13 @@ find("button-destination").replaceChildren(...faceButtons.map(name => new Option
 
 
 function scaleWindow() {
-  const scale = Math.min(window.innerWidth / 1100, window.innerHeight / 780);
-  const viewport = document.querySelector(".viewport");
-  viewport.style.width = `${1100 * scale}px`;
-  viewport.style.height = `${780 * scale}px`;
-  document.querySelector(".window").style.transform = `scale(${scale})`;
+  const { clientWidth: width, clientHeight: height } = document.documentElement;
+  if (!width || !height) return;
+  const scale = Math.min(width / 1100, height / 780);
+  const frame = document.querySelector(".window");
+  frame.style.width = `${width / scale}px`;
+  frame.style.height = `${height / scale}px`;
+  frame.style.transform = `scale(${scale})`;
 }
 
 function setStatus(element, connected) {
@@ -133,15 +143,106 @@ function setStatus(element, connected) {
   element.className = connected ? "status online" : "status";
 }
 
-function showDashboard() {
-  const previous = current;
+function renderWorkspaceTabs() {
+  const strip = find("workspace-devices");
+  const home = find("home");
+  const active = current?.id ?? pendingDevice;
+  updateToolbar();
+  if (active) home.removeAttribute("aria-current");
+  else home.setAttribute("aria-current", "page");
+  const signature = JSON.stringify([active, [...workspaceTabs.values()].map(tab => [tab.id, tab.name])]);
+  if (workspaceKey === signature) return;
+  workspaceKey = signature;
+
+  const focused = document.activeElement?.dataset;
+  strip.replaceChildren();
+  for (const tab of workspaceTabs.values()) {
+    const item = document.createElement("span");
+    item.className = "workspace-device";
+    item.toggleAttribute("data-active", active === tab.id);
+
+    const select = document.createElement("button");
+    select.type = "button";
+    select.className = "workspace-tab";
+    select.dataset.openDevice = tab.id;
+    select.textContent = tab.name;
+    select.title = tab.name;
+    select.setAttribute("aria-controls", "device");
+    if (active === tab.id) select.setAttribute("aria-current", "page");
+    select.addEventListener("click", () => openDevice(tab.id));
+
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "workspace-close";
+    close.dataset.closeDevice = tab.id;
+    close.textContent = "×";
+    close.title = `Fechar aba de ${tab.name}`;
+    close.setAttribute("aria-label", close.title);
+    close.addEventListener("click", () => closeDeviceTab(tab.id));
+
+    item.append(select, close);
+    strip.append(item);
+    if (tab.id === active) item.scrollIntoView({block: "nearest", inline: "nearest"});
+    if (focused?.openDevice === tab.id) select.focus({preventScroll: true});
+    if (focused?.closeDevice === tab.id) close.focus({preventScroll: true});
+  }
+}
+
+function historyTarget(direction) {
+  for (let index = routeIndex + direction; index >= 0 && index < routes.length; index += direction) {
+    const target = routes[index];
+    if (target !== routes[routeIndex] && (target === null || workspaceTabs.has(target))) return index;
+  }
+  return -1;
+}
+
+function updateToolbar() {
+  find("nav-back").disabled = Boolean(pendingDevice) || historyTarget(-1) === -1;
+  find("nav-next").disabled = Boolean(pendingDevice) || historyTarget(1) === -1;
+  find("nav-refresh").disabled = !api || refreshing;
+}
+
+function rememberRoute(id) {
+  if (routes[routeIndex] !== id) {
+    routes.splice(routeIndex + 1);
+    routes.push(id);
+    routeIndex = routes.length - 1;
+  }
+}
+
+function navigateHistory(direction) {
+  const target = historyTarget(direction);
+  if (target === -1 || pendingDevice) return;
+  routeIndex = target;
+  if (routes[target] === null) showDashboard(false);
+  else openDevice(routes[target], false);
+}
+
+function closeDeviceTab(id) {
+  const wasActive = id === current?.id || id === pendingDevice;
+  workspaceTabs.delete(id);
+  if (wasActive) {
+    showDashboard();
+  } else {
+    renderWorkspaceTabs();
+    const next = find("workspace-devices").querySelector(".workspace-tab[aria-current=page]");
+    (next ?? find("home")).focus({preventScroll: true});
+  }
+}
+
+function showDashboard(record = true) {
+  if (record) rememberRoute(null);
+  const hadDevice = current || pendingDevice;
+  navigationRevision++;
   current = undefined;
+  pendingDevice = undefined;
   dashboardKey = undefined;
   deviceKey = undefined;
   deviceScreen.hidden = true;
   dashboard.hidden = false;
+  renderWorkspaceTabs();
   renderDashboard();
-  if (previous) (backTarget ?? find("dashboard-title")).focus();
+  if (hadDevice) find("home").focus({preventScroll: true});
 }
 
 function renderDashboard() {
@@ -186,10 +287,9 @@ function renderDashboard() {
     button.querySelector(".card-battery").textContent = device.battery != null ? `${device.battery}%` : "—";
     setStatus(button.querySelector(".status"), device.connected);
     button.querySelector(".card-profile strong").textContent = device.saved ? `Perfil ativo · ${device.active}` : "Cadastrar controle";
-    button.addEventListener("click", () => device.saved ? openDevice(device) : invoke("add_controller", device.id));
+    button.addEventListener("click", () => device.saved ? openDevice(device.id) : invoke("add_controller", device.id));
     grid.append(button);
     if (device.id === previousCard) button.focus({preventScroll: true});
-    if (device.id === state.selected) backTarget = button;
   }
 }
 
@@ -238,6 +338,8 @@ function renderDevice() {
 
 function accept(snapshot) {
   state = snapshot;
+  document.documentElement.dataset.theme = snapshot.theme === "light" ? "light" : "dark";
+  find("app-theme").value = document.documentElement.dataset.theme;
   charts.sample(chartHistory, snapshot, performance.now());
   const known = new Map(snapshot.devices.map(device => [device.id, device]));
   devices = [...new Set([...known.keys(), ...snapshot.present])].map((id, index) => {
@@ -250,6 +352,12 @@ function accept(snapshot) {
       active: device?.active, batteryAlert: snapshot.battery_alert,
     };
   });
+  for (const [id, tab] of workspaceTabs) {
+    const device = devices.find(item => item.id === id && item.present);
+    if (!device) workspaceTabs.delete(id);
+    else tab.name = device.name;
+  }
+  renderWorkspaceTabs();
   find("app-version").textContent = `DSNative v${snapshot.installed_version}`;
   const update = find("update");
   update.hidden = !snapshot.update_url;
@@ -267,6 +375,7 @@ function accept(snapshot) {
     showDashboard();
     return;
   }
+  if (snapshot.selected !== current.id) return;
   current = {...device, active: snapshot.active_configuration,
     profiles: new Map(Object.entries(snapshot.device_settings))};
   if (current.profiles.size) {
@@ -276,9 +385,15 @@ function accept(snapshot) {
 }
 
 function invoke(method, ...args) {
-  if (!api) return Promise.resolve();
-  const request = requests.then(() => api[method](...args)).then(accept);
-  requests = request.catch(() => announce("Não foi possível comunicar com o DSNative."));
+  if (!api) return Promise.resolve(false);
+  const request = requests.then(() => api[method](...args)).then(snapshot => {
+    accept(snapshot);
+    return true;
+  });
+  requests = request.catch(() => {
+    announce("Não foi possível comunicar com o DSNative.");
+    return false;
+  });
   return requests;
 }
 
@@ -308,20 +423,41 @@ function paintLive(snapshot) {
   }
 }
 
-async function openDevice(device) {
-  await invoke("select_device", device.id);
-  if (state.selected !== device.id || !state.device_settings) return;
-  current = {...device, active: state.active_configuration, profiles: new Map(Object.entries(state.device_settings))};
+async function openDevice(id, record = true) {
+  const device = devices.find(item => item.id === id && item.present && item.saved);
+  if (!device || current?.id === id || pendingDevice === id) return;
+  const version = ++navigationRevision;
+  if (!workspaceTabs.has(id)) workspaceTabs.set(id, { id, name: device.name, section: "haptics", parts: {...defaultParts} });
+  pendingDevice = id;
+  current = undefined;
+  deviceScreen.hidden = true;
+  dashboard.hidden = false;
+  renderWorkspaceTabs();
+  await invoke("select_device", id);
+  if (version !== navigationRevision) return;
+  const tab = workspaceTabs.get(id);
+  const updated = devices.find(item => item.id === id && item.present);
+  if (!tab || !updated || state.selected !== id || !Object.keys(state.device_settings).length) {
+    if (!updated) workspaceTabs.delete(id);
+    showDashboard();
+    return;
+  }
+  pendingDevice = undefined;
+  if (record) rememberRoute(id);
+  current = {...updated, active: state.active_configuration, profiles: new Map(Object.entries(state.device_settings))};
+  Object.assign(partsByTab, tab.parts);
   deviceKey = undefined;
   dashboard.hidden = true;
   deviceScreen.hidden = false;
-  showTab("haptics");
+  showTab(tab.section);
   renderDevice();
   paintLive(state);
-  find("device-title").focus();
+  renderWorkspaceTabs();
+  find("device-title").focus({preventScroll: true});
 }
 
 function showTab(tab) {
+  if (current) workspaceTabs.get(current.id).section = tab;
   map.dataset.tab = tab;
   for (const hotspot of map.querySelectorAll("[data-part]")) {
     hotspot.setAttribute("aria-pressed", String(hotspot.dataset.part === partsByTab[tab]));
@@ -362,8 +498,52 @@ function openEditor(mode) {
   editorName.focus();
 }
 
-find("home").addEventListener("click", showDashboard);
-find("back").addEventListener("click", showDashboard);
+find("home").addEventListener("click", () => showDashboard());
+find("nav-back").addEventListener("click", () => navigateHistory(-1));
+find("nav-next").addEventListener("click", () => navigateHistory(1));
+find("nav-refresh").addEventListener("click", async () => {
+  refreshing = true;
+  updateToolbar();
+  const ok = await invoke("refresh_devices");
+  refreshing = false;
+  updateToolbar();
+  if (ok && !state.discovery_notice) announce("Lista de dispositivos atualizada.");
+});
+find("open-preferences").addEventListener("click", () => find("app-preferences").showModal());
+find("close-preferences").addEventListener("click", () => find("app-preferences").close());
+find("app-theme").addEventListener("change", event => invoke("set_theme", event.target.value));
+find("close-profiles").addEventListener("click", () => find("app-profiles").close());
+find("open-profiles").addEventListener("click", () => {
+  if (current) {
+    showTab("profiles");
+    document.querySelector('[data-tab="profiles"]').focus({preventScroll: true});
+    return;
+  }
+  const list = find("quick-profiles");
+  list.replaceChildren();
+  for (const device of devices.filter(item => item.saved && item.present)) {
+    const row = document.createElement("button");
+    row.type = "button";
+    row.className = "profile-row";
+    const name = document.createElement("strong");
+    const profile = document.createElement("span");
+    name.textContent = device.name;
+    profile.textContent = device.active;
+    row.append(name, profile);
+    row.addEventListener("click", async () => {
+      find("app-profiles").close();
+      await openDevice(device.id);
+      if (current?.id === device.id) showTab("profiles");
+    });
+    list.append(row);
+  }
+  if (!list.children.length) {
+    const message = document.createElement("p");
+    message.textContent = "Conecte um controle cadastrado para acessar seus perfis.";
+    list.append(message);
+  }
+  find("app-profiles").showModal();
+});
 find("add").addEventListener("click", () => invoke("add_controller", null));
 find("stop-bridge").addEventListener("click", () => invoke("disconnect"));
 for (const [id, step] of [["previous-page", -1], ["next-page", 1]]) {
@@ -402,7 +582,7 @@ find("editor-form").addEventListener("submit", event => {
   if (editorMode === "device") {
     invoke("save_device", name).then(() => {
       const device = devices.find(device => device.id === state.selected && device.present);
-      if (device && state.phase !== "confirmed") openDevice(device);
+      if (device && state.phase !== "confirmed") openDevice(device.id);
     });
   } else if (editorMode === "rename") {
     invoke("configure", current.id, name, null, false, current.active);

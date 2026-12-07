@@ -31,6 +31,8 @@ O botão **X** recolhe o DSNative para a bandeja do Windows e mantém a conexão
 
 Captura da v0.3.0 em uma VM Windows sem controle físico. Em uma sessão com hardware, a Home lista os DualSense conectados por Bluetooth. Abra um card para ver a bateria disponível, ativar o USB virtual e acessar ajustes de botões, analógicos, gatilhos, háptica, iluminação e perfis do dispositivo. O painel **Diagnóstico** acompanha a conexão e mostra os gráficos separados de háptica nativa e vibração convencional dos últimos 60 segundos.
 
+Na interface em desenvolvimento, a aba fixa **DSNative** abre o painel de dispositivos. Cada controle aberto ganha uma aba própria com o nome cadastrado. Use o **X da aba** para voltar ao painel ou fechar uma aba em segundo plano. A conexão permanece ativa ao fechar uma aba. Os ícones na barra abaixo das abas permitem voltar, avançar, atualizar a lista de dispositivos e abrir **Perfil** ou **Configurações**. O tema claro ou escuro é salvo por usuário do Windows. A janela fixa ajusta a interface à área útil do Windows.
+
 ## O que foi validado
 
 | Recurso | Evidência |

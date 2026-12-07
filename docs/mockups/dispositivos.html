@@ -21,7 +21,7 @@
         <header class="heading">
           <div><h1 id="dashboard-title" tabindex="-1">Dispositivos</h1>
             <p>Abra um DualSense para gerenciar os perfis dele.</p></div>
-          <button type="button" class="button primary" id="add">＋ Adicionar controle</button>
+          <button type="button" class="button primary" id="add" data-simulation>＋ Adicionar controle</button>
         </header>
         <div class="device-grid" id="device-grid"></div>
         <div class="empty-devices" id="no-devices" hidden>
@@ -40,7 +40,7 @@
               <span class="stage-reading">Bateria <strong id="device-battery"></strong></span>
             </div>
           </div>
-          <button class="button" id="connection" type="button"></button>
+          <button class="button" id="connection" data-simulation type="button"></button>
         </header>
 
         <div class="tabs" aria-label="Seções do dispositivo">
@@ -70,8 +70,8 @@
             <div class="field-row">
               <label>Botão<select id="button-source"></select></label>
               <label>Comando enviado<select id="button-destination"></select></label>
-              <button type="button" class="button" id="restore-button">Restaurar botão</button>
-              <button type="button" class="button" id="test-button">Simular pressão</button>
+              <button type="button" class="button" id="restore-button" data-simulation>Restaurar botão</button>
+              <button type="button" class="button" id="test-button" data-simulation>Simular pressão</button>
             </div>
             <p id="input-reading" class="demo-reading">Teste de entrada simulado.</p>
           </div>
@@ -80,7 +80,7 @@
             <div class="field-row">
               <label>Analógico<select id="stick-side"><option value="left">Esquerdo</option><option value="right">Direito</option></select></label>
               <label class="range-field">Zona morta <output id="deadzone-reading"></output><input id="deadzone" type="range" min="0" max="40"></label>
-              <button type="button" class="button" id="test-stick">Simular movimento</button>
+              <button type="button" class="button" id="test-stick" data-simulation>Simular movimento</button>
             </div>
             <p id="stick-reading" class="demo-reading">Sinal bruto e saída para o jogo.</p>
           </div>
@@ -90,16 +90,16 @@
               <label>Lado<select id="trigger-side"><option value="left">L2</option><option value="right">R2</option></select></label>
               <label class="range-field">Ponto de acionamento <output id="trigger-reading"></output><input id="trigger-point" type="range" min="0" max="100"></label>
               <label>Resistência<select id="trigger-mode"><option value="game">Controlada pelo jogo</option><option value="light">Leve</option><option value="firm">Firme</option></select></label>
-              <button type="button" class="button" id="test-trigger">Testar gatilho</button>
+              <button type="button" class="button" id="test-trigger" data-simulation>Testar gatilho</button>
             </div>
           </div>
           <div class="settings-panel compact-panel" id="haptics">
             <div><h2>Resposta háptica</h2><p>O ajuste é aplicado na próxima conexão.</p></div>
             <div class="field-row">
               <label class="range-field">Intensidade da háptica nativa <output id="reading" for="level">100%</output><input id="level" type="range" min="0" max="100" value="100"></label>
-              <button type="button" class="button" id="test-haptics">Testar háptica</button>
-              <button type="button" class="button" id="test-rumble">Testar vibração</button>
-              <button type="button" class="button primary" id="save" disabled>Salvar ajustes</button>
+              <button type="button" class="button" id="test-haptics" data-simulation>Testar háptica</button>
+              <button type="button" class="button" id="test-rumble" data-simulation>Testar vibração</button>
+              <button type="button" class="button primary" id="save" data-simulation disabled>Salvar ajustes</button>
             </div>
           </div>
           <div class="settings-panel compact-panel" id="lighting" hidden>
@@ -107,16 +107,16 @@
             <div class="field-row">
               <label>Cor<input id="light-color" type="color" value="#7eb6ff"></label>
               <label class="range-field">Brilho <output id="brightness-reading"></output><input id="brightness" type="range" min="0" max="100"></label>
-              <button type="button" class="button" id="identify">Piscar para identificar</button>
+              <button type="button" class="button" id="identify" data-simulation>Piscar para identificar</button>
             </div>
           </div>
           <div class="settings-panel" id="profiles" hidden>
             <div class="profiles-heading">
               <h2>Perfis deste controle</h2>
               <div class="profile-actions">
-                <button type="button" class="button" id="rename-profile">Renomear</button>
-                <button type="button" class="button" id="duplicate-profile">Duplicar</button>
-                <button type="button" class="button primary" id="new-profile">＋ Criar perfil</button>
+                <button type="button" class="button" id="rename-profile" data-simulation>Renomear</button>
+                <button type="button" class="button" id="duplicate-profile" data-simulation>Duplicar</button>
+                <button type="button" class="button primary" id="new-profile" data-simulation>＋ Criar perfil</button>
               </div>
             </div>
             <div class="profile-list" id="profile-list"></div>
@@ -132,7 +132,7 @@
         </section>
       </section>
 
-      <footer class="footer"><span>Dados e conexões simulados</span><span id="feedback" role="status"></span></footer>
+      <footer class="footer"><span class="simulation-key">Roxo indica uma ação simulada</span><span id="feedback" role="status"></span></footer>
     </main>
   </div>
   <dialog id="editor">
@@ -141,7 +141,7 @@
       <p id="editor-detail"></p>
       <label for="editor-name" id="editor-label"></label>
       <input id="editor-name" type="text" maxlength="32" required autocomplete="off">
-      <div class="dialog-actions"><button class="button" type="button" id="dismiss">Cancelar</button><button class="button primary" type="submit" id="editor-submit">Salvar</button></div>
+      <div class="dialog-actions"><button class="button" type="button" id="dismiss">Cancelar</button><button class="button primary" type="submit" id="editor-submit" data-simulation>Salvar</button></div>
     </form>
   </dialog>
 </body>

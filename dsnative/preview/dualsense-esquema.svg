@@ -60,7 +60,9 @@
     <circle cx="713" cy="416" r="5"/><circle cx="740" cy="416" r="5"/><circle cx="768" cy="416" r="5"/><circle cx="795" cy="416" r="5"/><circle cx="822" cy="416" r="5"/>
     <circle cx="726" cy="437" r="5"/><circle cx="753" cy="437" r="5"/><circle cx="781" cy="437" r="5"/><circle cx="808" cy="437" r="5"/>
   </g>
-  <circle cx="768" cy="521" r="32" fill="#101b2d" stroke="#9fbedf" stroke-width="4"/>
-  <path d="M768 507v27m-14-13h28" stroke="#8eb7e4" stroke-width="4" stroke-linecap="round"/>
+  <g fill="#9fbedf" transform="translate(727 487)">
+    <path d="M29 0v62l12 4V17c0-3 1-4 3-3 4 1 6 4 6 8v17c9 4 15 0 15-10V18C65 8 52 4 29 0Z"/>
+    <path d="M26 39 9 45c-10 4-12 8-5 12 5 3 13 4 22 2v-8l-10 3c-3 1-6 0-6-1s2-2 5-3l11-4Zm18 3v8l15-5c6-2 10-2 12 0s-3 3-6 4l-21 7v9l31-11c8-3 11-7 7-11-5-6-19-7-30-3Z"/>
+  </g>
   <rect x="735" y="598" width="66" height="20" rx="10" fill="#101b2d" stroke="#6688ae" stroke-width="3"/>
 </svg>

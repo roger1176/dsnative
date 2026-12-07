@@ -135,6 +135,16 @@ class DesktopSessionTests(unittest.TestCase):
             self.assertEqual(saved["devices"], [{"id": "a" * 64, "name": "Sala", "active": "Padrão"}])
 
 
+    def test_theme_persists_for_the_windows_user(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "profiles.json"
+            session = DesktopSession(None, path)
+            self.assertEqual(session.snapshot()["theme"], "dark")
+            self.assertEqual(session.set_theme("light")["theme"], "light")
+            self.assertEqual(DesktopSession(None, path).snapshot()["theme"], "light")
+            self.assertEqual(session.set_theme("unknown")["theme"], "light")
+            self.assertFalse(path.exists())
+
     def test_startup_selects_the_only_saved_controller(self):
         with TemporaryDirectory() as directory:
             profile_path = Path(directory) / "profiles.json"
