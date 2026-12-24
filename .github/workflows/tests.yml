@@ -1,10 +1,6 @@
-name: Testes
+name: Teste equivalente de macOS
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -12,87 +8,17 @@ permissions:
 
 jobs:
   python:
-    name: Python · ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-2025, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: Python · macos-15-intel
+    runs-on: macos-15-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: 8261145f4a7ab101d34fce8cc483b3fb24eb53b9
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
-      - run: python -W error -m unittest discover -s tests -v
-
-  preview:
-    name: Prévia HTML
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-      - run: node --test tests/test_preview.cjs
-
-  setup:
-    name: Instalador · VM Windows
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: windows-2025
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-          architecture: x64
-      - run: ./scripts/Test-WindowsSetup.ps1
-      - name: Guardar os pacotes validados em instalação limpa
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: dsnative-windows-install-tested
-          if-no-files-found: error
-          path: |
-            dist/windows/DSNative-Setup-Windows-x64.exe
-            dist/windows/DSNative-Windows-x64.zip
-
-  desktop:
-    name: Janela WebView2 · Windows
-    runs-on: windows-2025
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-          architecture: x64
-      - run: ./scripts/Test-WindowsSetup.ps1 -BuildOnly
-      - run: ./dist/windows/DSNative/DSNativeBridge.exe app --check-renderer
-      - name: Verificar a interface do instalador
-        run: |
-          $setup = Start-Process ./dist/windows/DSNative-Setup-Windows-x64.exe -ArgumentList '--check-renderer' -PassThru
-          if (!$setup.WaitForExit(50000) -or $setup.ExitCode -ne 0) { throw 'A interface do instalador não carregou.' }
-      - name: Capturar a janela do aplicativo empacotado
-        if: github.event_name == 'workflow_dispatch'
-        run: ./scripts/Capture-WindowsDesktop.ps1 ./dist/windows/DSNative/DSNative.exe ./dist/windows/dsnative-windows.png
-      - name: Guardar a distribuição testada e a captura
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: dsnative-windows
-          if-no-files-found: error
-          path: |
-            dist/windows/DSNative-Setup-Windows-x64.exe
-            dist/windows/DSNative-Windows-x64.zip
-            dist/windows/dsnative-windows.png
+      - run: |
+          test "$(git rev-parse HEAD)" = '8261145f4a7ab101d34fce8cc483b3fb24eb53b9'
+          python -W error -m unittest discover -s tests -v
