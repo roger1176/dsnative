@@ -63,6 +63,20 @@ foreach ($attempt in 1, 2) {
         }
         Get-Process 'nefarius_HidHide_Updater', 'msiexec' -ErrorAction SilentlyContinue |
             Select-Object Name, Id, SessionId, MainWindowTitle | Format-Table | Out-String | Write-Host
+        foreach ($updater in Get-Process 'nefarius_HidHide_Updater' -ErrorAction SilentlyContinue) {
+            if (!$updater.MainWindowHandle) { continue }
+            try {
+                Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+                $window = [System.Windows.Automation.AutomationElement]::FromHandle($updater.MainWindowHandle)
+                $elements = $window.FindAll(
+                    [System.Windows.Automation.TreeScope]::Descendants,
+                    [System.Windows.Automation.Condition]::TrueCondition)
+                $elements | ForEach-Object { $_.Current.Name } |
+                    Where-Object { $_ } | Select-Object -Unique | Write-Host
+            } catch {
+                Write-Warning "Could not read HidHide updater dialog: $_"
+            }
+        }
         throw
     }
     $driverLog = Select-String -Path $log -Pattern 'Installing official driver|installer exit code|Driver preparation failed'
