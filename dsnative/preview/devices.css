@@ -210,3 +210,32 @@ select {
 :root[data-theme=light] .primary:hover:not(:disabled) { background: #0d4d90; }
 :root[data-theme=light] .card-preview { background: var(--panel); }
 :root[data-theme=light] .schematic img { background: #102037; border-radius: 12px; }
+
+.window { isolation: isolate; }
+.background-shapes {
+  position: absolute;
+  inset: 88px 0 43px;
+  width: 100%;
+  height: calc(100% - 131px);
+  z-index: -1;
+  pointer-events: none;
+  color: var(--accent);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  mask-image: linear-gradient(transparent, black 12%, black 88%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .background-drift { animation: background-drift var(--drift-duration) ease-in-out var(--drift-delay) infinite; }
+  .background-drift--north { --drift-x: 7px; --drift-y: -13px; --drift-duration: 16s; --drift-delay: -3s; }
+  .background-drift--east { --drift-x: 14px; --drift-y: 4px; --drift-duration: 21s; --drift-delay: -9s; }
+  .background-drift--south { --drift-x: -5px; --drift-y: 13px; --drift-duration: 18s; --drift-delay: -12s; }
+  .background-drift--west { --drift-x: -15px; --drift-y: -6px; --drift-duration: 24s; --drift-delay: -17s; }
+}
+@keyframes background-drift {
+  0%, 100% { transform: translate(0, 0); }
+  35% { transform: translate(var(--drift-x), var(--drift-y)); }
+  70% { transform: translate(calc(-.55 * var(--drift-x)), calc(-.55 * var(--drift-y))); }
+}

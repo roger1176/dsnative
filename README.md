@@ -33,6 +33,8 @@ Captura da v0.3.0 em uma VM Windows sem controle físico. Em uma sessão com har
 
 Na interface em desenvolvimento, a aba fixa **DSNative** abre o painel de dispositivos. Cada controle aberto ganha uma aba própria com o nome cadastrado. Use o **X da aba** para voltar ao painel ou fechar uma aba em segundo plano. A conexão permanece ativa ao fechar uma aba. Os ícones na barra abaixo das abas permitem voltar, avançar, atualizar a lista de dispositivos e abrir **Perfil** ou **Configurações**. O tema claro ou escuro é salvo por usuário do Windows. A janela fixa ajusta a interface à área útil do Windows.
 
+O fundo da janela em desenvolvimento tem pequenos triângulos, círculos, xis e quadrados que se movem suavemente. As formas ficam estáticas quando o sistema está configurado para reduzir movimento.
+
 ## O que foi validado
 
 | Recurso | Evidência |
