@@ -6,7 +6,7 @@ Use um DualSense padrão por Bluetooth em jogos de Windows 11 x64 que enviam efe
 
 **Build de teste 0.3.1** · [Baixar o instalador](https://github.com/roger1176/dsnative/releases/download/v0.3.1-test.1/DSNative-Setup-Windows-x64.exe) · [Notas e somas SHA-256](https://github.com/roger1176/dsnative/releases/tag/v0.3.1-test.1)
 
-A build de teste inclui a correção da instalação do HidHide em perfis novos do Windows, abas por controle e o fundo animado. A instalação limpa, a reinstalação, a desinstalação e as janelas WebView2 passaram na VM Windows. O teste desta build com um DualSense físico segue pendente. [GitHub Actions](https://github.com/roger1176/dsnative/actions/runs/51684416638)
+A build de teste inclui a correção da instalação do HidHide em perfis novos do Windows, abas por controle e o fundo animado. A instalação limpa, a reinstalação, a desinstalação e as janelas WebView2 passaram na VM Windows. A mesma revisão passou nos testes Python em macOS Intel. O teste com um DualSense físico segue pendente. [Testes no Windows e da prévia](https://github.com/roger1176/dsnative/actions/runs/51684416638) · [Testes no macOS Intel](https://github.com/roger1176/dsnative/actions/runs/51686151758)
 
 ## Mudanças na v0.3.0
 
