@@ -4,6 +4,10 @@ Use um DualSense padrão por Bluetooth em jogos de Windows 11 x64 que enviam efe
 
 **[Baixar o instalador para Windows 11 x64](https://github.com/roger1176/dsnative/releases/download/v0.3.0/DSNative-Setup-Windows-x64.exe)** · [Arquivos e somas SHA-256 da v0.3.0](https://github.com/roger1176/dsnative/releases/tag/v0.3.0)
 
+**Build de teste 0.3.1** · [Baixar o instalador](https://github.com/roger1176/dsnative/releases/download/v0.3.1-test.1/DSNative-Setup-Windows-x64.exe) · [Notas e somas SHA-256](https://github.com/roger1176/dsnative/releases/tag/v0.3.1-test.1)
+
+A build de teste inclui a correção da instalação do HidHide em perfis novos do Windows, abas por controle e o fundo animado. A instalação limpa, a reinstalação, a desinstalação e as janelas WebView2 passaram na VM Windows. O teste desta build com um DualSense físico segue pendente. [GitHub Actions](https://github.com/roger1176/dsnative/actions/runs/51684416638)
+
 ## Mudanças na v0.3.0
 
 - **Adicionado** — painel de dispositivos Bluetooth, desenho clicável do DualSense, perfis por controle e menu na bandeja do Windows.
@@ -19,7 +23,7 @@ A instalação em VM Windows limpa, a janela e o menu da bandeja passaram nos te
 3. Abra o DSNative pelo menu Iniciar. Em **Adicionar controle**, aperte **X** no controle cujo LED branco estiver piscando e salve um nome para o dispositivo.
 4. Abra o card do controle e clique em **Ativar USB virtual**. Aguarde a indicação de USB virtual ativo antes de abrir o jogo. Mantenha seus fones ou alto-falantes como saída padrão do Windows e do jogo.
 
-O instalador em desenvolvimento prepara a chave de inicialização do perfil do Windows se ela estiver ausente. O atualizador do HidHide usa essa chave durante a instalação. Se a instalação do HidHide ficar pendente por dois minutos, o DSNative mostra uma mensagem de recuperação. Feche a janela do DSNative e aguarde o instalador oficial terminar. Se ele continuar travado, reinicie o Windows, instale o HidHide pelo pacote oficial e tente novamente. [HidHide oficial](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0)
+O instalador de teste da 0.3.1 prepara a chave de inicialização do perfil do Windows se ela estiver ausente. O atualizador do HidHide usa essa chave durante a instalação. Se a instalação do HidHide ficar pendente por dois minutos, o DSNative mostra uma mensagem de recuperação. Feche a janela do DSNative e aguarde o instalador oficial terminar. Se ele continuar travado, reinicie o Windows, instale o HidHide pelo pacote oficial e tente novamente. [HidHide oficial](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0)
 
 Abra um dispositivo e use a aba **Perfis** para criar, selecionar ou ajustar suas configurações. Cada DualSense tem seu próprio perfil ativo e começa com o perfil **Padrão**, com háptica nativa em 100%. A intensidade salva é aplicada na próxima ativação do USB virtual. Os cadastros existentes recebem o perfil padrão ao abrir a nova versão.
 
@@ -29,11 +33,11 @@ O botão **X** recolhe o DSNative para a bandeja do Windows e mantém a conexão
 
 ![Janela do DSNative no Windows, na tela Dispositivos, sem controles conectados](docs/images/dsnative-windows.png)
 
-Captura da v0.3.0 em uma VM Windows sem controle físico. Em uma sessão com hardware, a Home lista os DualSense conectados por Bluetooth. Abra um card para ver a bateria disponível, ativar o USB virtual e acessar ajustes de botões, analógicos, gatilhos, háptica, iluminação e perfis do dispositivo. O painel **Diagnóstico** acompanha a conexão e mostra os gráficos separados de háptica nativa e vibração convencional dos últimos 60 segundos.
+Captura da build de teste 0.3.1 no WebView2 em uma VM Windows sem controle físico. Em uma sessão com hardware, a Home lista os DualSense conectados por Bluetooth. Abra um card para ver a bateria disponível, ativar o USB virtual e acessar ajustes de botões, analógicos, gatilhos, háptica, iluminação e perfis do dispositivo. O painel **Diagnóstico** acompanha a conexão e mostra os gráficos separados de háptica nativa e vibração convencional dos últimos 60 segundos.
 
-Na interface em desenvolvimento, a aba fixa **DSNative** abre o painel de dispositivos. Cada controle aberto ganha uma aba própria com o nome cadastrado. Use o **X da aba** para voltar ao painel ou fechar uma aba em segundo plano. A conexão permanece ativa ao fechar uma aba. Os ícones na barra abaixo das abas permitem voltar, avançar, atualizar a lista de dispositivos e abrir **Perfil** ou **Configurações**. O tema claro ou escuro é salvo por usuário do Windows. A janela fixa ajusta a interface à área útil do Windows.
+Na build de teste, a aba fixa **DSNative** abre o painel de dispositivos. Cada controle aberto ganha uma aba própria com o nome cadastrado. Use o **X da aba** para voltar ao painel ou fechar uma aba em segundo plano. A conexão permanece ativa ao fechar uma aba. Os ícones na barra abaixo das abas permitem voltar, avançar, atualizar a lista de dispositivos e abrir **Perfil** ou **Configurações**. O tema claro ou escuro é salvo por usuário do Windows. A janela fixa ajusta a interface à área útil do Windows.
 
-O fundo da janela em desenvolvimento tem pequenos triângulos, círculos, xis e quadrados que se movem suavemente. As formas ficam estáticas quando o sistema está configurado para reduzir movimento.
+O fundo da janela tem pequenos triângulos, círculos, xis e quadrados que se movem suavemente. As formas ficam estáticas quando o sistema está configurado para reduzir movimento.
 
 ## O que foi validado
 
