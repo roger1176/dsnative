@@ -52,6 +52,7 @@ ptbr.DriverLaunchFailed=O Windows não iniciou o instalador de %1. Confira se a 
 ptbr.DriverInstallFailed=O instalador de %1 encerrou com o código %2.
 ptbr.DriverTimedOut=O instalador de %1 não terminou em dois minutos. Feche o DSNative, conclua a instalação do driver oficial e reinicie se for solicitado.
 ptbr.DriverWaitFailed=O Windows não confirmou o resultado da instalação de %1.
+ptbr.HidHideAutostartKeyFailed=Não foi possível preparar a chave de inicialização do usuário para o atualizador do HidHide.
 ptbr.DriverNotFound=Os instaladores terminaram, mas o DSNative não encontrou as duas ferramentas no local esperado.
 ptbr.DriverPreparationFailed=Não foi possível preparar os drivers. Confira a conexão e tente novamente.
 en.DriverDownloadTitle=Preparing DualSense drivers
@@ -63,6 +64,7 @@ en.DriverLaunchFailed=Windows did not start the %1 installer. Check that permiss
 en.DriverInstallFailed=The %1 installer exited with code %2.
 en.DriverTimedOut=The %1 installer did not finish within two minutes. Close DSNative setup, finish installing the official driver, and restart if prompted.
 en.DriverWaitFailed=Windows could not confirm the result of the %1 installation.
+en.HidHideAutostartKeyFailed=Setup could not prepare the user startup registry key for the HidHide updater.
 en.DriverNotFound=The installers finished, but DSNative could not find both tools in the expected location.
 en.DriverPreparationFailed=Driver setup could not finish. Check the connection and try again.
 

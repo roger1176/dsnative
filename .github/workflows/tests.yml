@@ -55,6 +55,15 @@ jobs:
           python-version: '3.13'
           architecture: x64
       - run: ./scripts/Test-WindowsSetup.ps1
+      - name: Guardar os pacotes validados em instalação limpa
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dsnative-windows-install-tested
+          if-no-files-found: error
+          path: |
+            dist/windows/DSNative-Setup-Windows-x64.exe
+            dist/windows/DSNative-Windows-x64.zip
 
   desktop:
     name: Janela WebView2 · Windows

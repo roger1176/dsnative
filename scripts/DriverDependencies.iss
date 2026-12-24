@@ -35,6 +35,7 @@ const
   HidHideFile = 'HidHide_1.5.230_x64.exe';
   HidHideUrl = 'https://github.com/nefarius/HidHide/releases/download/v1.5.230.0/' + HidHideFile;
   HidHideHash = 'f4bbbcb82e6258641b887c74bc81c4c5f66e4aa811808dfc304347687b7605f6';
+  UserRunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
 
 var
   DriverDownload: TDownloadWizardPage;
@@ -50,7 +51,24 @@ var
   Folder: String;
 begin
   Folder := ExpandConstant('{commonpf64}\Nefarius Software Solutions\HidHide\');
-  Result := FileExists(Folder + 'HidHideCLI.exe') or FileExists(Folder + 'x64\HidHideCLI.exe');
+  Result := RegKeyExists(HKLM64, 'SYSTEM\CurrentControlSet\Services\HidHide') and
+    (FileExists(Folder + 'HidHideCLI.exe') or FileExists(Folder + 'x64\HidHideCLI.exe'));
+end;
+
+procedure PrepareHidHideAutostartKey();
+var
+  ExitCode: Integer;
+begin
+  if RegKeyExists(HKCU64, UserRunKey) then
+    Exit;
+
+  { The HidHide updater requires this key to exist even on a fresh user profile. }
+  if not Exec(ExpandConstant('{sys}\reg.exe'), 'add "HKCU\' + UserRunKey + '" /reg:64 /f',
+      '', SW_HIDE, ewWaitUntilTerminated, ExitCode) then
+    RaiseException(ExpandConstant('{cm:HidHideAutostartKeyFailed}'));
+  if (ExitCode <> 0) or not RegKeyExists(HKCU64, UserRunKey) then
+    RaiseException(ExpandConstant('{cm:HidHideAutostartKeyFailed}'));
+  Log('Created the user Run registry key for the HidHide updater.');
 end;
 
 procedure InitializeWizard();
@@ -161,6 +179,7 @@ begin
         '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RESTARTEXITCODE=3010 /MERGETASKS=!desktopicon');
     if NeedHidHide then
     begin
+      PrepareHidHideAutostartKey();
       HidHideLog := ExpandConstant('{tmp}\HidHide-install.log');
       Log('HidHide installation log: ' + HidHideLog);
       InstallDriver('HidHide', HidHideFile, HidHideHash, '/exenoui /qn /norestart /L*v "' + HidHideLog + '"');

@@ -47,6 +47,9 @@ if (!(Test-Path $setup)) { throw 'The DSNative installer was not generated.' }
 if ($BuildOnly) { return }
 
 $bridge = Join-Path $target 'DSNativeBridge.exe'
+$userRunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$hadUserRunKey = Test-Path -LiteralPath $userRunKey
+Write-Host "User Run registry key present before installation: $hadUserRunKey"
 foreach ($attempt in 1, 2) {
     $log = Join-Path $work "setup-$attempt.log"
     try {
@@ -83,6 +86,10 @@ foreach ($attempt in 1, 2) {
     $driverLog | ForEach-Object { Write-Host $_.Line }
     if ($attempt -eq 1 -and @($driverLog | Where-Object Line -Match 'Installing official driver').Count -ne 2) {
         throw 'Setup did not launch both verified driver installers.'
+    }
+    if ($attempt -eq 1 -and !$hadUserRunKey -and
+        (!(Test-Path -LiteralPath $userRunKey) -or !(Select-String -Path $log -SimpleMatch 'Created the user Run registry key for the HidHide updater.'))) {
+        throw 'Setup did not prepare the missing startup registry key for HidHide.'
     }
     if ($attempt -eq 2 -and $driverLog) { throw 'Setup tried to reinstall an existing driver.' }
 }

@@ -19,7 +19,7 @@ A instalação em VM Windows limpa, a janela e o menu da bandeja passaram nos te
 3. Abra o DSNative pelo menu Iniciar. Em **Adicionar controle**, aperte **X** no controle cujo LED branco estiver piscando e salve um nome para o dispositivo.
 4. Abra o card do controle e clique em **Ativar USB virtual**. Aguarde a indicação de USB virtual ativo antes de abrir o jogo. Mantenha seus fones ou alto-falantes como saída padrão do Windows e do jogo.
 
-Se o instalador do HidHide ficar pendente por dois minutos, o DSNative mostra uma mensagem de recuperação. Feche a janela do DSNative e aguarde o instalador oficial terminar. Se ele continuar travado, reinicie o Windows, instale o HidHide pelo pacote oficial e tente novamente. [HidHide oficial](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0)
+O instalador em desenvolvimento prepara a chave de inicialização do perfil do Windows se ela estiver ausente. O atualizador do HidHide usa essa chave durante a instalação. Se a instalação do HidHide ficar pendente por dois minutos, o DSNative mostra uma mensagem de recuperação. Feche a janela do DSNative e aguarde o instalador oficial terminar. Se ele continuar travado, reinicie o Windows, instale o HidHide pelo pacote oficial e tente novamente. [HidHide oficial](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0)
 
 Abra um dispositivo e use a aba **Perfis** para criar, selecionar ou ajustar suas configurações. Cada DualSense tem seu próprio perfil ativo e começa com o perfil **Padrão**, com háptica nativa em 100%. A intensidade salva é aplicada na próxima ativação do USB virtual. Os cadastros existentes recebem o perfil padrão ao abrir a nova versão.
 
